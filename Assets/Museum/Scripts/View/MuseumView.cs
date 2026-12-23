@@ -23,7 +23,7 @@ namespace VirtualMuseum.App
         [SerializeField] float floorTextureTile;
 
         [Header("Ceiling (life-size museum)")]
-        [Tooltip("Moulded ceiling with a frosted skylight letting daylight in. Off on the miniature.")]
+        [Tooltip("Moulded ceiling with a glass lantern letting daylight in, panelled walls. Off on the miniature.")]
         [SerializeField] bool buildCeilings;
         [SerializeField] CeilingStyle ceiling = new();
 
@@ -149,6 +149,7 @@ namespace VirtualMuseum.App
             float doorScale = float.MaxValue;
             foreach (var (da0, db0) in layout.Values)
                 doorScale = Mathf.Min(doorScale, DoorPortal.ScaleFor(doorStyle, byId[da0.RoomId], da0, byId[db0.RoomId], db0));
+            var roomDoors = new List<(string roomId, Vector3 normal, Vector3 middle, float width)>();
             foreach (var pair in layout)
             {
                 var key = pair.Key;
@@ -172,8 +173,11 @@ namespace VirtualMuseum.App
                 {
                     PlacePortal(key, ra, da, rb, doorScale);
                     PlacePortal(key, rb, db, ra, doorScale);
+                    foreach (var d in new[] { da, db }) roomDoors.Add((d.RoomId, d.Normal, d.Local, DoorPortal.ModelWidth * doorScale));
                 }
             }
+            foreach (var rv in rooms.Values)
+                rv.SetDoors(roomDoors.Where(d => d.roomId == rv.RoomId).Select(d => (d.normal, d.middle, d.width)));
             foreach (var key in new List<string>(cables.Keys))
             {
                 if (layout.ContainsKey(key)) continue;

@@ -18,6 +18,9 @@ namespace VirtualMuseum.App
         public static readonly Color Error = new Color(1f, 0.38f, 0.32f);
         public static readonly Color Info = new Color(0.35f, 0.75f, 1f);
 
+        /// <summary>Metal strips on the panels.</summary>
+        public static readonly Color Brass = new Color(0.78f, 0.62f, 0.36f);
+
         static Material defaultMaterial;
 
         /// <summary>Unlit material used for plates and buttons (tinted per renderer with <see cref="Tint"/>).</summary>
@@ -66,6 +69,48 @@ namespace VirtualMuseum.App
             r.sharedMaterial = Material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Tint.Set(r, color);
+            return go.transform;
+        }
+
+        /// <summary>Lit material of the panels' frames and stands (dark bronze); the unlit plate material if not assigned.</summary>
+        public static Material FrameMaterial { get; set; }
+        static readonly Dictionary<(Vector2, float, float, float), Mesh> frameMeshes = new();
+
+        /// <summary>
+        /// Moulded frame around a panel of size <paramref name="inner"/>, facing -Z like the panels: <paramref name="width"/>
+        /// around it, <paramref name="front"/> in front of its centre and <paramref name="back"/> behind. Same sizes share a mesh.
+        /// </summary>
+        public static Transform Frame(Transform parent, string name, Vector3 localPosition, Vector2 inner, float width, float front, float back)
+        {
+            var key = (inner, width, front, back);
+            if (!frameMeshes.TryGetValue(key, out var mesh) || mesh == null)
+            {
+                float w = width, f = front;
+                var data = new MeshData();
+                // laid out like a moulding seen from below, then stood up: height (y) becomes depth (z)
+                Mouldings.Ring(data, Matrix4x4.Rotate(Quaternion.Euler(90f, 0f, 0f)), inner.x / 2f + w, inner.y / 2f + w, new Vector3[]
+                {
+                    new(w, back), new(0f, back), new(0f, -0.5f * f), new(0.1f * w, -0.85f * f), new(0.24f * w, -f), new(0.42f * w, -f),
+                    new(0.55f * w, -0.8f * f), new(0.72f * w, -0.6f * f), new(0.84f * w, -0.6f * f), new(0.92f * w, -0.7f * f),
+                    new(w, -0.5f * f), new(w, back),
+                });
+                mesh = new Mesh { name = "Frame" };
+                data.CopyTo(mesh);
+                frameMeshes[key] = mesh;
+            }
+            return Shape(parent, name, localPosition, mesh);
+        }
+
+        /// <summary>Object showing <paramref name="mesh"/> in the panels' frame material (no collider, no shadow).</summary>
+        public static Transform Shape(Transform parent, string name, Vector3 localPosition, Mesh mesh)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = FrameMaterial != null ? FrameMaterial : Material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return go.transform;
         }
 

@@ -5,77 +5,75 @@ using UnityEngine.Rendering;
 
 namespace VirtualMuseum.App
 {
-    /// <summary>Look of the life-size museum's ceilings (set on the immersive <see cref="MuseumView"/>).</summary>
+    /// <summary>Look of the life-size museum's rooms (set on the immersive <see cref="MuseumView"/>).</summary>
     [Serializable]
     public class CeilingStyle
     {
-        [Tooltip("Cream plaster: flat ceiling, cornices and the skylight well.")]
+        [Tooltip("Ceiling, cornice and skylight well (Museum/Architecture).")]
         public Material plaster;
-        [Tooltip("Baseboard along the bottom of the walls (plaster if empty).")]
+        [Tooltip("Wainscot and baseboard along the bottom of the walls (plaster if empty).")]
         public Material trim;
-        [Tooltip("Skylight pane model (frame + glass), lying flat, centred (Assets/3D/GlassWindow.fbx).")]
-        public GameObject skylightPane;
-        [Tooltip("Frosted glass of the panes (matte, luminous).")]
+        [Tooltip("Frosted glass of the skylight (luminous).")]
         public Material glass;
-        [Tooltip("Frame of the panes.")]
+        [Tooltip("Glazing bars of the skylight.")]
         public Material frame;
         [Tooltip("Distance between the walls and the skylight opening, as a fraction of the room's smaller side.")]
         [Range(0.1f, 0.4f)] public float skylightMargin = 0.22f;
-        [Tooltip("Depth of the light well between the ceiling and the glass (m).")]
+        [Tooltip("Depth of the light well between the ceiling and the bottom of the glass (m).")]
         public float wellDepth = 0.45f;
     }
 
     /// <summary>
-    /// Ceiling and trims of one room of the life-size museum, after a classic gallery: a moulded cornice along the walls,
-    /// a flat plaster ceiling and, in the centre, a recessed skylight (moulded frame, light well, frosted panes) that
-    /// spreads soft daylight into the room; a baseboard along the bottom of the walls. Procedural (rebuilt when the room is resized). Casts no shadow: the room's light
-    /// comes from <see cref="SkylightLighting"/> (sun from above + even ambient), as if through the skylight, without any
-    /// extra realtime light (cheap on Quest).
+    /// Ceiling of one room of the life-size museum, after a classic gallery: a cornice with dentils along the walls, a
+    /// band of moulded coffers (a rosette in each corner) and, in the centre, a light well under a glass lantern (hipped
+    /// glass roof on thin glazing bars) that spreads soft daylight into the room. A room too small for a skylight gets
+    /// coffers all over. Procedural (<see cref="Mouldings"/>), rebuilt when the room is resized. Casts no shadow: the
+    /// room's light comes from <see cref="SkylightLighting"/>, as if through the skylight, without any extra realtime
+    /// light (cheap on Quest); the reliefs are shaded by the occlusion stored in the meshes.
     /// </summary>
     public class RoomCeiling : MonoBehaviour
     {
-        // Cornice along the walls, (inset from the wall, height relative to the ceiling) in metres, from the wall's
-        // bottom edge inwards and up to the ceiling. Faces point to the room (see AddRing).
-        static readonly Vector2[] Cornice = BuildCornice();
-        // Baseboard: a flat board with a rounded lip, from the floor up against the wall (faces into the room).
-        static readonly Vector2[] Baseboard = BuildBaseboard();
+        /// <summary>Height of the cornice below the ceiling (m); doors stop under it (<see cref="DoorPortal.CeilingClearance"/>).</summary>
+        public const float CorniceHeight = 0.36f;
         const float MinSkylight = 1.2f;   // smallest opening worth a skylight (m)
-        const float GlassInset = 0.08f;   // the well's top cove overlaps the glass by this much
+        const float FrameWidth = 0.2f;    // moulded frame around the skylight opening
+        const float MinCoffer = 0.45f;    // narrower bands stay flat
+        const float CofferDepth = 0.115f;
+        const float DentilWidth = 0.06f, DentilSpacing = 0.115f;
+        const float BaySize = 0.75f;      // distance between glazing bars
+
+        static readonly Vector3[] Cornice = BuildCornice();
+        static float CorniceInset => Cornice[^1].x;
 
         CeilingStyle style;
-        Mesh mesh, baseboardMesh;
-        Transform panesRoot;
+        Mesh plasterMesh, glassMesh, barsMesh;
         Vector3 builtSize = new(-1f, -1f, -1f);
-        Vector3 paneSize, paneCentre;
-        bool paneMeasured;
 
         public void Init(CeilingStyle ceilingStyle)
         {
             style = ceilingStyle;
-            mesh = new Mesh { name = "Ceiling" };
-            var go = new GameObject("Plafond + moulures");
-            go.transform.SetParent(transform, false);
+            plasterMesh = CreatePart(transform, "Plafond + corniche", style.plaster);
+            glassMesh = CreatePart(transform, "Verrière (vitrage)", style.glass);
+            barsMesh = CreatePart(transform, "Verrière (armature)", style.frame);
+        }
+
+        /// <summary>Child with an empty mesh, no shadow. The mesh is owned by the caller (destroy it).</summary>
+        public static Mesh CreatePart(Transform parent, string partName, Material material)
+        {
+            var mesh = new Mesh { name = partName };
+            var go = new GameObject(partName);
+            go.transform.SetParent(parent, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = style.plaster;
+            r.sharedMaterial = material;
             r.shadowCastingMode = ShadowCastingMode.Off;
-
-            baseboardMesh = new Mesh { name = "Baseboard" };
-            var bb = new GameObject("Plinthe");
-            bb.transform.SetParent(transform, false);
-            bb.AddComponent<MeshFilter>().sharedMesh = baseboardMesh;
-            var br = bb.AddComponent<MeshRenderer>();
-            br.sharedMaterial = style.trim != null ? style.trim : style.plaster;
-            br.shadowCastingMode = ShadowCastingMode.Off;
-
-            panesRoot = new GameObject("Verrière").transform;
-            panesRoot.SetParent(transform, false);
+            r.receiveShadows = false;
+            return mesh;
         }
 
         void OnDestroy()
         {
-            if (mesh != null) Destroy(mesh);
-            if (baseboardMesh != null) Destroy(baseboardMesh);
+            foreach (var m in new[] { plasterMesh, glassMesh, barsMesh }) if (m != null) Destroy(m);
         }
 
         /// <summary>Fit the ceiling to a room of inner size <paramref name="width"/> × <paramref name="length"/> (between
@@ -87,246 +85,202 @@ namespace VirtualMuseum.App
             builtSize = size;
 
             float a = width / 2f, b = length / 2f, small = Mathf.Min(width, length);
-            float corniceDepth = Cornice[^1].x;
-            float margin = Mathf.Max(style.skylightMargin * small, corniceDepth + 0.4f);
+            float margin = Mathf.Max(style.skylightMargin * small, CorniceInset + 0.4f);
             bool skylight = small - 2f * margin >= MinSkylight;
+            var ceilingPlane = Matrix4x4.Translate(Vector3.up * height);
 
-            // One profile from the wall to the glass: cornice, flat ceiling, skylight frame, well, cove under the glass.
-            var profile = new List<Vector2>();
-            foreach (var p in Cornice) profile.Add(p);
-            if (skylight) foreach (var p in SkylightProfile(margin, style.wellDepth)) profile.Add(p);
-            else profile.Add(new Vector2(Mathf.Min(a, b), 0f)); // closed flat ceiling
-
-            Sweep(mesh, a, b, height, profile);
-            Sweep(baseboardMesh, a, b, 0f, new List<Vector2>(Baseboard));
-
-            float glassY = height + (skylight ? style.wellDepth : 0f);
-            float openA = a - margin - GlassInset, openB = b - margin - GlassInset;
-            BuildPanes(skylight, 2f * openA + 0.02f, 2f * openB + 0.02f, glassY);
-        }
-
-        static void Sweep(Mesh target, float a, float b, float y, List<Vector2> profile)
-        {
-            var vertices = new List<Vector3>();
-            var normals = new List<Vector3>();
-            var uvs = new List<Vector2>();
-            var triangles = new List<int>();
-            AddRing(a, b, y, profile, vertices, normals, uvs, triangles);
-            target.Clear();
-            target.SetVertices(vertices);
-            target.SetNormals(normals);
-            target.SetUVs(0, uvs);
-            target.SetTriangles(triangles, 0);
-            target.RecalculateBounds();
-        }
-
-        // ---------------------------------------------------------------- skylight panes
-
-        void BuildPanes(bool show, float openWidth, float openLength, float y)
-        {
-            for (int i = panesRoot.childCount - 1; i >= 0; i--) Destroy(panesRoot.GetChild(i).gameObject);
-            if (!show || style.skylightPane == null) return;
-            if (!paneMeasured) MeasurePane();
-            if (paneSize.x <= 0f || paneSize.z <= 0f) return;
-
-            // As many panes as fit at roughly their own size, stretched to fill the opening exactly.
-            // Rotated a quarter turn when the opening's proportions match the pane better that way.
-            bool turn = openWidth > openLength != paneSize.x > paneSize.z;
-            float pw = turn ? paneSize.z : paneSize.x, pl = turn ? paneSize.x : paneSize.z;
-            int nx = Mathf.Max(1, Mathf.RoundToInt(openWidth / pw));
-            int nz = Mathf.Max(1, Mathf.RoundToInt(openLength / pl));
-            float cw = openWidth / nx, cl = openLength / nz;
-            for (int ix = 0; ix < nx; ix++)
-            for (int iz = 0; iz < nz; iz++)
+            var plaster = new MeshData();
+            var glass = new MeshData();
+            var bars = new MeshData();
+            Mouldings.Ring(plaster, ceilingPlane, a, b, Cornice, 0.4f, 0.2f);
+            AddDentils(plaster, a, b, height);
+            if (skylight)
             {
-                var cell = new GameObject($"Vitre {ix + 1}-{iz + 1}").transform;
-                cell.SetParent(panesRoot, false);
-                cell.localPosition = new Vector3(-openWidth / 2f + cw * (ix + 0.5f), y + paneSize.y / 2f,
-                                                 -openLength / 2f + cl * (iz + 0.5f));
-                cell.localRotation = turn ? Quaternion.Euler(0f, 90f, 0f) : Quaternion.identity;
-                // scale in the pane's own frame (x, z swapped when turned)
-                cell.localScale = turn ? new Vector3(cl / paneSize.x, 1f, cw / paneSize.z)
-                                       : new Vector3(cw / paneSize.x, 1f, cl / paneSize.z);
-                var pane = Instantiate(style.skylightPane, cell, false);
-                pane.transform.localPosition -= paneCentre;
-                foreach (var r in pane.GetComponentsInChildren<Renderer>())
-                {
-                    bool isGlass = r.name.IndexOf("Glass", StringComparison.OrdinalIgnoreCase) >= 0;
-                    var m = isGlass ? style.glass : style.frame;
-                    if (m != null)
-                    {
-                        var mats = r.sharedMaterials;
-                        for (int k = 0; k < mats.Length; k++) mats[k] = m;
-                        r.sharedMaterials = mats;
-                    }
-                    r.shadowCastingMode = ShadowCastingMode.Off;
-                    r.receiveShadows = false;
-                }
-                foreach (var c in pane.GetComponentsInChildren<Collider>()) Destroy(c);
+                AddCofferBand(plaster, a, b, height, CorniceInset, margin - FrameWidth);
+                Mouldings.Ring(plaster, ceilingPlane, a, b, SkylightFrame(margin, style.wellDepth), 0.3f, 0.12f);
+                AddLantern(glass, bars, a - margin, b - margin, height + style.wellDepth);
             }
+            else AddCofferGrid(plaster, a - CorniceInset, b - CorniceInset, height);
+            plaster.CopyTo(plasterMesh);
+            glass.CopyTo(glassMesh);
+            bars.CopyTo(barsMesh);
         }
 
-        /// <summary>Size and centre of the pane model's meshes in its own frame.</summary>
-        void MeasurePane()
-        {
-            paneMeasured = true;
-            bool any = false;
-            var bounds = new Bounds();
-            foreach (var mf in style.skylightPane.GetComponentsInChildren<MeshFilter>(true))
-            {
-                if (mf.sharedMesh == null) continue;
-                // prefab asset: the root has no parent, so this is the frame an instance gets under its cell
-                var m = mf.transform.localToWorldMatrix;
-                var mb = mf.sharedMesh.bounds;
-                for (int i = 0; i < 8; i++)
-                {
-                    var corner = m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents,
-                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
-                    if (!any) { bounds = new Bounds(corner, Vector3.zero); any = true; }
-                    else bounds.Encapsulate(corner);
-                }
-            }
-            paneSize = bounds.size;
-            paneCentre = bounds.center;
-        }
+        // ---------------------------------------------------------------- cornice
 
-        // ---------------------------------------------------------------- profiles
-
-        /// <summary>Crown moulding: a fillet and bead on the wall, a large concave cove, steps into the ceiling.</summary>
-        static Vector2[] BuildCornice()
+        /// <summary>Crown moulding: a bead on the wall, a flat band behind the dentils, a large cove, steps into the ceiling.</summary>
+        static Vector3[] BuildCornice()
         {
-            var p = new List<Vector2>
-            {
-                new(0f, -0.34f), new(0.012f, -0.34f), new(0.012f, -0.315f), // fillet on the wall
-                new(0.022f, -0.315f),
-            };
-            // small convex bead
-            for (int i = 0; i <= 4; i++)
+            const float bottom = -CorniceHeight;
+            var p = new List<Vector3> { new(0f, bottom, 0.3f), new(0.012f, bottom, 0.1f), new(0.012f, bottom + 0.015f, 0.1f), new(0.022f, bottom + 0.015f, 0.2f) };
+            for (int i = 0; i <= 4; i++) // small convex bead
             {
                 float t = Mathf.PI * i / 4f;
-                p.Add(new Vector2(0.022f + 0.012f * Mathf.Sin(t), -0.303f - 0.012f * Mathf.Cos(t)));
+                p.Add(new Vector3(0.022f + 0.012f * Mathf.Sin(t), bottom + 0.027f - 0.012f * Mathf.Cos(t), 0f));
             }
-            p.Add(new Vector2(0.03f, -0.285f));
-            // large concave cove up to the ceiling side
-            const float x0 = 0.03f, y0 = -0.27f, x1 = 0.2f, y1 = -0.06f;
-            for (int i = 0; i <= 10; i++)
+            p.Add(new Vector3(0.03f, bottom + 0.042f, 0.25f));
+            p.Add(new Vector3(0.03f, -0.24f, 0.75f));  // band behind the dentils
+            p.Add(new Vector3(0.09f, -0.24f, 0.3f));   // shelf above them
+            p.Add(new Vector3(0.09f, -0.22f, 0f));
+            p.Add(new Vector3(0.1f, -0.22f, 0.3f));
+            const float x0 = 0.1f, y0 = -0.21f, x1 = 0.25f, y1 = -0.06f;
+            for (int i = 0; i <= 8; i++) // concave cove
             {
-                float t = Mathf.PI / 2f * i / 10f;
-                p.Add(new Vector2(x1 - (x1 - x0) * Mathf.Cos(t), y0 + (y1 - y0) * Mathf.Sin(t)));
+                float t = Mathf.PI / 2f * i / 8f;
+                p.Add(new Vector3(x1 - (x1 - x0) * Mathf.Cos(t), y0 + (y1 - y0) * Mathf.Sin(t), Mathf.Lerp(0.05f, 0.35f, i / 8f)));
             }
-            p.Add(new Vector2(0.2f, -0.04f));
-            p.Add(new Vector2(0.23f, -0.04f));
-            p.Add(new Vector2(0.23f, -0.02f));
-            p.Add(new Vector2(0.26f, -0.02f));
-            p.Add(new Vector2(0.26f, 0f));
+            p.Add(new Vector3(0.25f, -0.04f, 0f));
+            p.Add(new Vector3(0.28f, -0.04f, 0.05f));
+            p.Add(new Vector3(0.28f, -0.015f, 0.2f));
+            p.Add(new Vector3(0.31f, -0.015f, 0.05f));
+            p.Add(new Vector3(0.31f, 0f, 0.4f));
             return p.ToArray();
         }
 
-        /// <summary>12 cm board, 18 mm thick, its top edge rounded back to the wall.</summary>
-        static Vector2[] BuildBaseboard()
+        static void AddDentils(MeshData mesh, float a, float b, float height)
         {
-            var p = new List<Vector2> { new(0.018f, 0f), new(0.018f, 0.092f) };
-            for (int i = 1; i <= 4; i++)
+            const float wallInset = 0.03f, depth = 0.042f;
+            float y0 = height - CorniceHeight + 0.055f, y1 = height - 0.24f;
+            foreach (var (n, half, dist) in new[] { (Vector3.back, a, b), (Vector3.forward, a, b), (Vector3.left, b, a), (Vector3.right, b, a) })
             {
-                float t = Mathf.PI / 2f * i / 4f;
-                p.Add(new Vector2(0.008f + 0.01f * Mathf.Cos(t), 0.092f + 0.018f * Mathf.Sin(t)));
-            }
-            p.Add(new Vector2(0.008f, 0.118f));
-            p.Add(new Vector2(0f, 0.12f));
-            return p.ToArray();
-        }
-
-        /// <summary>
-        /// From the flat ceiling to the glass, around an opening <paramref name="margin"/> from the walls: a stepped frame
-        /// hanging under the ceiling, the light well going up, and a cove meeting the glass.
-        /// </summary>
-        static IEnumerable<Vector2> SkylightProfile(float margin, float depth)
-        {
-            float m = margin;
-            yield return new Vector2(m - 0.2f, 0f);       // end of the flat ceiling
-            yield return new Vector2(m - 0.2f, -0.025f);
-            yield return new Vector2(m - 0.14f, -0.025f);
-            yield return new Vector2(m - 0.14f, -0.05f);
-            yield return new Vector2(m - 0.06f, -0.05f);
-            yield return new Vector2(m - 0.06f, -0.08f);
-            yield return new Vector2(m, -0.08f);           // inner edge of the frame
-            float coveStart = Mathf.Max(0.02f, depth - GlassInset - 0.02f);
-            yield return new Vector2(m, coveStart);        // well wall
-            for (int i = 1; i <= 6; i++)
-            {
-                float t = Mathf.PI / 2f * i / 6f;
-                yield return new Vector2(m + GlassInset * (1f - Mathf.Cos(t)), coveStart + (depth - coveStart) * Mathf.Sin(t));
-            }
-        }
-
-        // ---------------------------------------------------------------- mesh
-
-        /// <summary>
-        /// Sweep <paramref name="profile"/> (x = inset from the walls' inner faces, y = height above the ceiling plane)
-        /// around the room: mitred at the corners because each profile point follows the rectangle inset by its x.
-        /// Faces point to the side the profile turns away from, i.e. into the room for a profile going from the wall
-        /// inwards and up. Smooth across gentle bends (coves), hard across steps.
-        /// </summary>
-        static void AddRing(float a, float b, float ceilingY, List<Vector2> profile,
-                            List<Vector3> vertices, List<Vector3> normals, List<Vector2> uvs, List<int> triangles)
-        {
-            int n = profile.Count;
-            // 2D normal of each segment in (inward, up): (dy, -dx)
-            var segNormal = new Vector2[n - 1];
-            var segLength = new float[n - 1];
-            for (int i = 0; i < n - 1; i++)
-            {
-                var d = profile[i + 1] - profile[i];
-                segLength[i] = d.magnitude;
-                segNormal[i] = segLength[i] > 1e-6f ? new Vector2(d.y, -d.x) / segLength[i] : Vector2.zero;
-            }
-            Vector2 EndNormal(int seg, int point)
-            {
-                int other = point == seg ? seg - 1 : seg + 1;
-                if (other < 0 || other >= n - 1) return segNormal[seg];
-                return Vector2.Dot(segNormal[seg], segNormal[other]) > 0.85f
-                    ? (segNormal[seg] + segNormal[other]).normalized : segNormal[seg];
-            }
-
-            // Sides: inward normal (n), direction along the wall (t, chosen so that t × n = up).
-            var sides = new (Vector3 n, Vector3 t, bool alongX)[]
-            {
-                (Vector3.back, Vector3.right, true),    // north wall (z = +b)
-                (Vector3.forward, Vector3.left, true),  // south wall (z = -b)
-                (Vector3.left, Vector3.back, false),    // east wall (x = +a)
-                (Vector3.right, Vector3.forward, false) // west wall (x = -a)
-            };
-            foreach (var (nrm, t, alongX) in sides)
-            {
-                float v = 0f;
-                for (int i = 0; i < n - 1; i++)
+                var t = Vector3.Cross(Vector3.up, n);
+                float free = 2f * (half - wallInset - depth) - DentilWidth;
+                int count = Mathf.Max(1, Mathf.RoundToInt(free / DentilSpacing));
+                for (int i = 0; i <= count; i++)
                 {
-                    if (segLength[i] <= 1e-6f) continue;
-                    var p0 = profile[i];
-                    var p1 = profile[i + 1];
-                    float ea0 = Mathf.Max(0f, (alongX ? a : b) - p0.x), en0 = (alongX ? b : a) - p0.x;
-                    float ea1 = Mathf.Max(0f, (alongX ? a : b) - p1.x), en1 = (alongX ? b : a) - p1.x;
-                    var up0 = Vector3.up * (ceilingY + p0.y);
-                    var up1 = Vector3.up * (ceilingY + p1.y);
-                    var A = -t * ea0 - nrm * en0 + up0;
-                    var B = t * ea0 - nrm * en0 + up0;
-                    var C = t * ea1 - nrm * en1 + up1;
-                    var D = -t * ea1 - nrm * en1 + up1;
-                    var n0 = EndNormal(i, i);
-                    var n1 = EndNormal(i, i + 1);
-                    var N0 = nrm * n0.x + Vector3.up * n0.y;
-                    var N1 = nrm * n1.x + Vector3.up * n1.y;
-                    int k = vertices.Count;
-                    vertices.Add(A); vertices.Add(B); vertices.Add(C); vertices.Add(D);
-                    normals.Add(N0); normals.Add(N0); normals.Add(N1); normals.Add(N1);
-                    float v1 = v + segLength[i];
-                    uvs.Add(new Vector2(-ea0, v)); uvs.Add(new Vector2(ea0, v));
-                    uvs.Add(new Vector2(ea1, v1)); uvs.Add(new Vector2(-ea1, v1));
-                    v = v1;
-                    triangles.Add(k); triangles.Add(k + 3); triangles.Add(k + 1);
-                    triangles.Add(k + 1); triangles.Add(k + 3); triangles.Add(k + 2);
+                    var foot = -n * (dist - wallInset) + t * (free * ((float)i / count - 0.5f));
+                    Mouldings.Bar(mesh, foot + Vector3.up * y0, foot + Vector3.up * y1, DentilWidth, depth, -n, caps: true, topOcclusion: 0.5f);
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- coffers
+
+        static readonly Vector3[] CofferEdge =
+        {
+            new(0f, 0f, 0.05f), new(0.07f, 0f, 0f), new(0.07f, 0.014f, 0.1f), new(0.09f, 0.014f, 0.05f), new(0.09f, 0.035f, 0.25f),
+            // cove up to the panel
+            new(0.0938f, 0.0541f, 0.25f), new(0.1046f, 0.0704f, 0.28f), new(0.1209f, 0.0812f, 0.32f), new(0.14f, 0.085f, 0.38f),
+            new(0.15f, 0.085f, 0.2f), new(0.15f, CofferDepth, 0.7f), new(0.2f, CofferDepth, 0.25f), new(0.28f, CofferDepth, 0.08f),
+        };
+
+        /// <summary>One coffer of half-sizes a, b centred on (x, z): flat rib, moulded edge, recessed panel.</summary>
+        static void AddCoffer(MeshData mesh, float x, float z, float a, float b, float height, bool rosette)
+        {
+            var frame = Matrix4x4.Translate(new Vector3(x, height, z));
+            float half = Mathf.Min(a, b);
+            var profile = new List<Vector3>();
+            foreach (var p in CofferEdge) if (p.x < half) profile.Add(p);
+            profile.Add(new Vector3(half, half > 0.15f ? CofferDepth : profile[^1].y, 0.04f));
+            Mouldings.Ring(mesh, frame, a, b, profile);
+            if (!rosette || half < 0.3f) return;
+            float r = Mathf.Min(0.16f, half - 0.18f);
+            // hanging from the panel: the turned part's axis points down
+            var down = Matrix4x4.TRS(new Vector3(x, height + CofferDepth, z), Quaternion.Euler(180f, 0f, 0f), Vector3.one);
+            Mouldings.Lathe(mesh, down, new Vector3[]
+            {
+                new(r, 0f, 0.8f), new(r, 0.012f, 0.1f), new(r * 0.92f, 0.022f, 0f), new(r * 0.78f, 0.022f, 0f), new(r * 0.7f, 0.01f, 0.8f),
+                new(r * 0.55f, 0.012f, 0.6f), new(r * 0.4f, 0.034f, 0.1f), new(r * 0.22f, 0.05f, 0f), new(0f, 0.055f, 0f),
+            }, 24);
+        }
+
+        /// <summary>Coffers around the skylight, between the insets d0 (cornice) and d1 (skylight frame).</summary>
+        static void AddCofferBand(MeshData mesh, float a, float b, float height, float d0, float d1)
+        {
+            float band = d1 - d0;
+            if (band < MinCoffer)
+            {
+                Mouldings.Ring(mesh, Matrix4x4.Translate(Vector3.up * height), a, b, new Vector3[] { new(d0, 0f, 0.25f), new(d1, 0f, 0.1f) });
+                return;
+            }
+            // Closed from above, so that nothing shows through the hairline joints between coffers.
+            Mouldings.Ring(mesh, Matrix4x4.Translate(Vector3.up * (height + CofferDepth + 0.05f)), a, b, new Vector3[] { new(d0 - 0.1f, 0f, 1f), new(d1 + 0.1f, 0f, 1f) });
+            float h = band / 2f, cx = a - d0 - h, cz = b - d0 - h;
+            foreach (int sx in new[] { -1, 1 })
+                foreach (int sz in new[] { -1, 1 }) AddCoffer(mesh, sx * cx, sz * cz, h, h, height, rosette: true);
+            float lx = 2f * (cx - h), lz = 2f * (cz - h);
+            int nx = Mathf.Max(1, Mathf.RoundToInt(lx / (band * 1.5f))), nz = Mathf.Max(1, Mathf.RoundToInt(lz / (band * 1.5f)));
+            foreach (int s in new[] { -1, 1 })
+            {
+                for (int i = 0; i < nx; i++) AddCoffer(mesh, lx * ((i + 0.5f) / nx - 0.5f), s * cz, lx / nx / 2f, h, height, false);
+                for (int i = 0; i < nz; i++) AddCoffer(mesh, s * cx, lz * ((i + 0.5f) / nz - 0.5f), h, lz / nz / 2f, height, false);
+            }
+        }
+
+        static void AddCofferGrid(MeshData mesh, float a, float b, float height)
+        {
+            if (a <= 0f || b <= 0f) return;
+            Mouldings.Ring(mesh, Matrix4x4.Translate(Vector3.up * (height + CofferDepth + 0.05f)), a, b, new Vector3[] { new(-0.1f, 0f, 1f), new(Mathf.Min(a, b), 0f, 1f) });
+            int nx = Mathf.Max(1, Mathf.RoundToInt(2f * a / 1.1f)), nz = Mathf.Max(1, Mathf.RoundToInt(2f * b / 1.1f));
+            for (int ix = 0; ix < nx; ix++)
+                for (int iz = 0; iz < nz; iz++)
+                    AddCoffer(mesh, 2f * a * ((ix + 0.5f) / nx - 0.5f), 2f * b * ((iz + 0.5f) / nz - 0.5f), a / nx, b / nz, height, rosette: true);
+        }
+
+        // ---------------------------------------------------------------- skylight
+
+        /// <summary>
+        /// Around an opening <paramref name="m"/> from the walls: a stepped frame with a rounded bead hanging under the
+        /// ceiling, then the light well up to the curb that carries the glass.
+        /// </summary>
+        static List<Vector3> SkylightFrame(float m, float depth)
+        {
+            var p = new List<Vector3>
+            {
+                new(m - FrameWidth, 0f, 0.35f), new(m - FrameWidth, -0.025f, 0.05f), new(m - 0.15f, -0.025f, 0.15f), new(m - 0.15f, -0.045f, 0f),
+                new(m - 0.1f, -0.045f, 0.25f),
+            };
+            for (int i = 0; i <= 6; i++) // half-round bead
+            {
+                float t = Mathf.PI * i / 6f;
+                p.Add(new Vector3(m - 0.065f - 0.035f * Mathf.Cos(t), -0.045f - 0.035f * Mathf.Sin(t), 0f));
+            }
+            p.Add(new Vector3(m - 0.03f, -0.055f, 0.2f));
+            p.Add(new Vector3(m, -0.055f, 0f));
+            p.Add(new Vector3(m, depth * 0.35f, 0.12f));
+            p.Add(new Vector3(m, depth - 0.07f, 0f));
+            p.Add(new Vector3(m - 0.04f, depth - 0.07f, 0.35f)); // recess under the curb
+            p.Add(new Vector3(m - 0.04f, depth + 0.02f, 0.1f));
+            return p;
+        }
+
+        /// <summary>
+        /// Glass lantern over an opening of half-sizes a, b: four slopes and a flat top. The glass is a little bluer at the
+        /// foot of the slopes (its occlusion colour), glazing bars run up the slopes and across the top.
+        /// </summary>
+        static void AddLantern(MeshData glass, MeshData bars, float a, float b, float y)
+        {
+            float slope = Mathf.Min(0.32f * 2f * Mathf.Min(a, b), 0.95f), rise = slope * 0.6f, close = Mathf.Min(a, b);
+            const float overlap = 0.05f; // the glass passes over the curb
+            Mouldings.Ring(glass, Matrix4x4.Translate(Vector3.up * y), a + overlap, b + overlap, new Vector3[]
+            {
+                new(0f, -overlap * 0.6f, 0.9f), new(overlap + slope * 0.5f, rise * 0.5f, 0.5f), new(overlap + slope, rise, 0.15f), new(overlap + close, rise, 0f),
+            });
+
+            float topA = a - slope, topB = b - slope;
+            Vector3 P(Vector3 n, Vector3 t, float dist, float along, float k) => // k: 0 foot of the slope, 1 its top
+                -n * (dist - slope * k) + t * along + Vector3.up * (y + rise * k);
+            foreach (var (n, half, dist) in new[] { (Vector3.back, a, b), (Vector3.forward, a, b), (Vector3.left, b, a), (Vector3.right, b, a) })
+            {
+                var t = Vector3.Cross(Vector3.up, n);
+                var up = new Vector3(0f, slope, 0f) - n * rise; // out of the glass
+                Mouldings.Bar(bars, P(n, t, dist, -half, 0f), P(n, t, dist, half, 0f), 0.05f, 0.05f, up);
+                Mouldings.Bar(bars, P(n, t, dist, -(half - slope * 0.5f), 0.5f), P(n, t, dist, half - slope * 0.5f, 0.5f), 0.022f, 0.03f, up);
+                Mouldings.Bar(bars, P(n, t, dist, -(half - slope), 1f), P(n, t, dist, half - slope, 1f), 0.045f, 0.06f, Vector3.up);
+                Mouldings.Bar(bars, P(n, t, dist, half, 0f), P(n, t, dist, half - slope, 1f), 0.045f, 0.06f, Vector3.up); // hip
+                foreach (float s in Bays(half)) // rafters, stopped by the hips
+                    Mouldings.Bar(bars, P(n, t, dist, s, 0f), P(n, t, dist, s, Mathf.Min(1f, (half - Mathf.Abs(s)) / slope)), 0.028f, 0.045f, up);
+            }
+            float top = y + rise;
+            foreach (float s in Bays(a)) if (Mathf.Abs(s) < topA - 0.05f) Mouldings.Bar(bars, new Vector3(s, top, -topB), new Vector3(s, top, topB), 0.028f, 0.045f, Vector3.up);
+            foreach (float s in Bays(b)) if (Mathf.Abs(s) < topB - 0.05f) Mouldings.Bar(bars, new Vector3(-topA, top, s), new Vector3(topA, top, s), 0.028f, 0.04f, Vector3.up);
+        }
+
+        /// <summary>Positions of the glazing bars along a side of half-length <paramref name="half"/> (its ends left out).</summary>
+        static IEnumerable<float> Bays(float half)
+        {
+            int count = Mathf.Max(2, Mathf.RoundToInt(2f * half / BaySize));
+            for (int i = 1; i < count; i++) yield return 2f * half * ((float)i / count - 0.5f);
         }
     }
 }

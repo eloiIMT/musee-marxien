@@ -28,8 +28,11 @@ Les parcours ne sont pas gérés ici : la vue visiteur ne lit ni ne modifie la s
 | `MuseumStation` | Place du plan mural, du levier et de la plateforme dans une salle |
 | `DoorPortal` | Porte à l'échelle 1, placée par `ConnectionLayout` |
 | `ArtworkTarget` | Œuvre (inerte) + son cartel au sol |
+| `RoomCeiling` | Plafond à l'échelle 1 : corniche à denticules, caissons, verrière en lanterneau (caissons partout si la salle est trop petite pour une verrière) |
+| `RoomWalls` | Parement des murs : plinthe, soubassement à panneaux interrompu aux portes (`WallPanels`), ombres dans les angles. Saillie de 4 cm au plus, mur plat au-dessus de 0,92 m |
+| `Mouldings` | Géométrie pure des moulures, barres et pièces tournées (testée en EditMode), aussi utilisée pour les cadres et pieds des panneaux |
 | `CameraOverlay` | Fondu et vignette de confort (aucun texte) |
-| `UiKit` | Plaques, textes à profondeur (`Museum/WorldText`), boutons, sons |
+| `UiKit` | Plaques, cadres moulurés, textes à profondeur (`Museum/WorldText`), boutons, sons |
 | `MuseumPaths` | BFS sur le graphe des salles (testé en EditMode) |
 
 ## Justifications (rapport)
@@ -44,6 +47,7 @@ Les parcours ne sont pas gérés ici : la vue visiteur ne lit ni ne modifie la s
 | Plan orienté « vers l'avant » (le haut du plan = la direction où l'on regarde) | Nord en haut comme la maquette | Pas de rotation mentale (principe des plans « vous êtes ici »). Limite : orientation différente de la maquette de l'atelier |
 | Un seul plan replacé à chaque changement de salle | Un plan par salle | Même expérience, coût constant quel que soit le nombre de salles |
 | Fondu sans texte à chaque saut | Coupure sèche, carte explicative | Pas de glissement visible (confort) ; aucun texte hors du monde. Limite : le changement d'échelle n'est pas expliqué, il doit se comprendre par le plan mural |
+| Décor modélisé par le code, ombres de contact stockées dans les sommets (shader `Museum/Architecture`) | Modèles importés, lumières ou ombres temps réel | Suit toute taille de salle sans étirer les moulures ; environ 10 000 triangles et 5 objets affichés par salle, sans lumière ajoutée sur Quest. Limite : les œuvres ne projettent pas d'ombre sur les murs |
 | Cartel sur pied au sol (diégétique) | Fiche flottante, panneau collé à la tête | Métaphore du musée réel, toujours lisible sans commande ; l'œuvre reste visible. Limite : texte petit (1,7 cm), il faut s'approcher ; le cartel est poussé à 30 cm des murs si l'œuvre en est proche |
 
 ## À vérifier au casque
@@ -51,4 +55,6 @@ Les parcours ne sont pas gérés ici : la vue visiteur ne lit ni ne modifie la s
 - Taille des textes (cartel : titre 3,4 cm, description 1,7 cm ; plan), lisibilité du plan à 1,5 m.
 - Cartels qui gênent le passage ou se chevauchent quand deux œuvres sont proches (aucune collision).
 - Le rayon de téléportation XRI (joystick droit vers l'avant) apparaît mais n'a aucune zone cible : à désactiver si gênant.
+- Finesse des moulures, des denticules et des barres de la verrière : scintillement éventuel quand la tête bouge.
+- Fluidité (72 images/s) avec plusieurs grandes salles.
 - Confort de la vignette (angles dans `CameraOverlay`) et vitesse 1,4 m/s.

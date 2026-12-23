@@ -67,10 +67,20 @@ namespace VirtualMuseum.App
             interactable.selectEntered.AddListener(OnGrab);
             interactable.selectExited.AddListener(_ => hand = null);
 
-            // Texts on the wall, under the base (half-height 0.97 model units): clear of whatever is beside the lever.
-            float below = -0.97f * modelScale - 0.03f;
-            var labelText = UiKit.Text(transform, label ?? "", new Vector3(0f, below, -0.01f), 0.03f, UiKit.TextColor, TextAnchor.UpperCenter, TextAlignment.Center);
-            message = UiKit.Text(transform, "", new Vector3(0f, below - 0.03f * (UiKit.LineCount(label) + 0.4f), -0.01f), 0.026f,
+            // Framed plaque on the wall, under the base (half-height 0.97 model units): clear of whatever is beside the lever.
+            const float labelHeight = 0.03f, padding = 0.016f;
+            float below = -0.97f * modelScale - 0.045f;
+            int longest = 0;
+            foreach (var line in (label ?? "").Split('\n')) longest = Mathf.Max(longest, line.Length);
+            var plaque = new Vector2(longest * 0.5f * labelHeight + 2f * padding, UiKit.LineCount(label) * labelHeight * 1.1f + 2f * padding);
+            if (longest > 0)
+            {
+                var centre = new Vector3(0f, below + padding - plaque.y / 2f, 0f);
+                UiKit.Plate(transform, "Plaque", centre, new Vector3(plaque.x, plaque.y, 0.012f), UiKit.PanelColor);
+                UiKit.Frame(transform, "Plaque Frame", centre + Vector3.back * 0.004f, plaque, 0.012f, 0.009f, 0.01f);
+            }
+            var labelText = UiKit.Text(transform, label ?? "", new Vector3(0f, below, -0.01f), labelHeight, UiKit.TextColor, TextAnchor.UpperCenter, TextAlignment.Center);
+            message = UiKit.Text(transform, "", new Vector3(0f, below - (longest > 0 ? plaque.y : 0f), -0.01f), 0.026f,
                                  UiKit.Error, TextAnchor.UpperCenter, TextAlignment.Center);
             Apply();
         }

@@ -34,6 +34,8 @@ namespace VirtualMuseum.App
         [SerializeField] Material worldTextMaterial;
         [Tooltip("Unlit material for panels and buttons.")]
         [SerializeField] Material uiMaterial;
+        [Tooltip("Lit material of the frames and stands of the labels and the wall plan.")]
+        [SerializeField] Material frameMaterial;
 
         [Header("Visitor locomotion")]
         [SerializeField] float visitorMoveSpeed = 1.4f;
@@ -60,6 +62,7 @@ namespace VirtualMuseum.App
         {
             if (backend == null) backend = FindAnyObjectByType<MuseumBackend>();
             if (uiMaterial != null) UiKit.Material = uiMaterial;
+            if (frameMaterial != null) UiKit.FrameMaterial = frameMaterial;
             if (worldTextMaterial != null) UiKit.TextMaterialTemplate = worldTextMaterial;
             Rig = FindAnyObjectByType<XROrigin>();
             Guide = GetComponent<VisitorGuide>();

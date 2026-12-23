@@ -41,10 +41,15 @@ namespace VirtualMuseum.App
             if (mode == null) mode = FindAnyObjectByType<VisitorMode>();
             board = UiKit.Plate(transform, "Board", new Vector3(0, 0, 0.012f), new Vector3(BoardWidth, BoardHeight, 0.02f), new Color(0.16f, 0.17f, 0.2f));
             title = UiKit.Text(transform, "", new Vector3(0, BoardHeight / 2f + 0.075f, -0.01f), 0.045f, Color.black, TextAnchor.MiddleCenter, TextAlignment.Center);
-            UiKit.Plate(transform, "Title Plate", new Vector3(0, BoardHeight / 2f + 0.075f, 0.002f), new Vector3(BoardWidth, 0.09f, 0.01f), UiKit.PanelColor);
+            // One framed panel: title, plan and status line, separated by brass rules.
+            float top = BoardHeight / 2f + 0.13f, bottom = -BoardHeight / 2f - 0.14f;
+            var middle = new Vector3(0, (top + bottom) / 2f, 0);
+            UiKit.Plate(transform, "Panel", middle + Vector3.forward * 0.015f, new Vector3(BoardWidth, top - bottom, 0.02f), UiKit.PanelColor);
+            UiKit.Frame(transform, "Frame", middle, new Vector2(BoardWidth, top - bottom), 0.05f, 0.022f, 0.028f);
+            foreach (float y in new[] { BoardHeight / 2f + 0.006f, -BoardHeight / 2f - 0.006f })
+                UiKit.Plate(transform, "Rule", new Vector3(0, y, 0.003f), new Vector3(BoardWidth, 0.005f, 0.006f), UiKit.Brass);
             title.color = Color.white;
             status = UiKit.Text(transform, "", new Vector3(0, -BoardHeight / 2f - 0.03f, -0.01f), 0.026f, Color.white, TextAnchor.UpperCenter, TextAlignment.Center);
-            UiKit.Plate(transform, "Status Plate", new Vector3(0, -BoardHeight / 2f - 0.075f, 0.002f), new Vector3(BoardWidth, 0.11f, 0.01f), UiKit.PanelColor);
             // Back to the workshop: the elevator lever on the wall under the plan (ElevatorRide).
 
             if (miniature == null) miniature = GetComponentInChildren<MuseumView>(true);

@@ -503,7 +503,6 @@ MonoBehaviour:
   ceiling:
     plaster: {fileID: 0}
     trim: {fileID: 0}
-    skylightPane: {fileID: 0}
     glass: {fileID: 0}
     frame: {fileID: 0}
     skylightMargin: 0.22
@@ -579,7 +578,6 @@ MonoBehaviour:
   ceiling:
     plaster: {fileID: 2100000, guid: e29ef0f6ee4183349b21dd2ae2c0db27, type: 2}
     trim: {fileID: 2100000, guid: 78a33038b38118c478a7490fd7c14302, type: 2}
-    skylightPane: {fileID: 919132149155446097, guid: acb2e6bec878d894992df274807d4095, type: 3}
     glass: {fileID: 2100000, guid: 75294bfc41809a04da18563c4826d67b, type: 2}
     frame: {fileID: 2100000, guid: 2ea6355b713c6cd438570be1db55c4c5, type: 2}
     skylightMargin: 0.22
@@ -587,7 +585,7 @@ MonoBehaviour:
   buildDoors: 1
   doorStyle:
     model: {fileID: 919132149155446097, guid: ce59ed8eed6ac304c8778c71f7f12d0e, type: 3}
-    frame: {fileID: 2100000, guid: ca721dfa48ed674408d5fbd4ac11e9b0, type: 2}
+    frame: {fileID: 2100000, guid: 78a33038b38118c478a7490fd7c14302, type: 2}
     dark: {fileID: 2100000, guid: 2e5eb9f24b66ed748b136d474c4009f9, type: 2}
     maxScale: 0.7
     engraving: {r: 0.1, g: 0.07, b: 0.05, a: 1}
@@ -1054,6 +1052,7 @@ MonoBehaviour:
   overlayMaterial: {fileID: 2100000, guid: 0d75ab1f45ca28a44a5abd0d24eeb215, type: 2}
   worldTextMaterial: {fileID: 2100000, guid: ca2e39e5d5da4cf4d90c644384a6d299, type: 2}
   uiMaterial: {fileID: 2100000, guid: e14d1b55109a07542aec1b3066fc340f, type: 2}
+  frameMaterial: {fileID: 2100000, guid: 1b026a062912b944b87d44d85f8530f3, type: 2}
   visitorMoveSpeed: 1.4
   roomFade: 0.18
 --- !u!4 &1059109477
@@ -1133,7 +1132,6 @@ MonoBehaviour:
   ceiling:
     plaster: {fileID: 0}
     trim: {fileID: 0}
-    skylightPane: {fileID: 0}
     glass: {fileID: 0}
     frame: {fileID: 0}
     skylightMargin: 0.22

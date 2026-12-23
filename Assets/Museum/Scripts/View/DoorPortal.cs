@@ -10,7 +10,7 @@ namespace VirtualMuseum.App
     {
         [Tooltip("Door model: arch against a wall, centred on x, floor at 0, wall plane at z = 0 (Assets/3D/MuseumDoor.fbx).")]
         public GameObject model;
-        [Tooltip("Material of the arch: the walls' material, so the door is part of the wall.")]
+        [Tooltip("Material of the arch: the wainscot's, so both read as the same joinery.")]
         public Material frame;
         [Tooltip("Museum/DoorDepth: the dark passage seen through the arch, going on behind the wall.")]
         public Material dark;
@@ -22,7 +22,7 @@ namespace VirtualMuseum.App
 
     /// <summary>
     /// One end of a connection in the life-size museum: a dark arched passage in the wall facing the other room (an arch
-    /// frame in the walls' colour), with that room's name engraved on its top band. Walking into it (the head passing
+    /// frame in the wainscot's colour), with that room's name engraved on its top band. Walking into it (the head passing
     /// the arch's front) takes the
     /// visitor to the other room, in front of the matching door, facing into that room (short fade). Both doors of a
     /// connection are identical (same model, size, scale), placed by <see cref="ConnectionLayout"/>, so they appear,

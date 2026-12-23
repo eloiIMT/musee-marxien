@@ -5,13 +5,13 @@ namespace VirtualMuseum.App
     /// <summary>
     /// One artwork of the life-size museum, with its museum label ("cartel"): a lectern standing on the floor beside
     /// the artwork, on the viewer's right, showing the title and description of THIS instance. The text is part of
-    /// the world (diegetic), like in a real museum: nothing floats in front of the user, nothing follows the head.
+    /// the world (diegetic), like in a real museum (bronze stand turned on a lathe, moulded frame, brass rule under the title): nothing floats in front of the user, nothing follows the head.
     /// The artwork itself is inert for the visitor: no collider, nothing happens when the ray passes over it.
     /// </summary>
     public class ArtworkTarget : MonoBehaviour
     {
         const float PostHeight = 0.95f, PlateW = 0.5f, PlateH = 0.38f, Tilt = 35f;
-        const float TitleH = 0.034f, BodyH = 0.017f, Margin = 0.025f;
+        const float TitleH = 0.034f, BodyH = 0.017f, Margin = 0.025f, BodyGap = 0.022f;
         const float WallClearance = 0.3f;
         static readonly Color PlateColor = new Color(0.12f, 0.13f, 0.15f);
 
@@ -34,7 +34,7 @@ namespace VirtualMuseum.App
             Refresh();
         }
 
-        /// <summary>Lectern: a post on the floor and a tilted plate at reading height (~1 m), facing the viewer.</summary>
+        /// <summary>Lectern: a turned stand on the floor and a tilted, framed plate at reading height (~1 m), facing the viewer.</summary>
         void BuildLabel()
         {
             label = new GameObject("Label (cartel)").transform;
@@ -42,16 +42,34 @@ namespace VirtualMuseum.App
             var s = transform.lossyScale; // keep real size whatever the artwork scale
             label.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
 
-            UiKit.Plate(label, "Post", new Vector3(0, PostHeight / 2f, 0.03f), new Vector3(0.05f, PostHeight, 0.05f), new Color(0.3f, 0.31f, 0.33f));
-            UiKit.Plate(label, "Foot", new Vector3(0, 0.01f, 0.03f), new Vector3(0.22f, 0.02f, 0.22f), new Color(0.3f, 0.31f, 0.33f));
+            UiKit.Shape(label, "Stand", new Vector3(0, 0, 0.03f), StandMesh());
             var head = new GameObject("Head").transform;
             head.SetParent(label, false);
             head.SetLocalPositionAndRotation(new Vector3(0, PostHeight + 0.08f, 0), Quaternion.Euler(Tilt, 0, 0));
             plate = UiKit.Plate(head, "Plate", new Vector3(0, 0, 0.012f), new Vector3(PlateW, PlateH, 0.02f), PlateColor);
-            strip = UiKit.Plate(head, "Strip", new Vector3(0, PlateH / 2f - 0.006f, -0.001f), new Vector3(PlateW, 0.012f, 0.004f), UiKit.MutedText);
+            UiKit.Frame(head, "Frame", new Vector3(0, 0, 0.002f), new Vector2(PlateW, PlateH), 0.024f, 0.014f, 0.024f);
+            strip = UiKit.Plate(head, "Strip", Vector3.zero, new Vector3(PlateW - 2 * Margin, 0.003f, 0.002f), UiKit.Brass);
             float left = -PlateW / 2f + Margin;
             title = UiKit.Text(head, "", new Vector3(left, PlateH / 2f - 0.03f, -0.002f), TitleH, Color.white);
             body = UiKit.Text(head, "", new Vector3(left, 0, -0.002f), BodyH, UiKit.TextColor);
+        }
+
+        static Mesh standMesh;
+
+        /// <summary>Round moulded foot, slender post with a collar, up to the back of the plate. Shared by every label.</summary>
+        static Mesh StandMesh()
+        {
+            if (standMesh != null) return standMesh;
+            var data = new MeshData();
+            Mouldings.Lathe(data, Matrix4x4.identity, new Vector3[]
+            {
+                new(0.135f, 0f), new(0.135f, 0.012f), new(0.128f, 0.02f), new(0.11f, 0.024f), new(0.06f, 0.032f), new(0.035f, 0.046f),
+                new(0.022f, 0.07f), new(0.019f, 0.1f), new(0.015f, PostHeight - 0.06f), new(0.024f, PostHeight - 0.052f),
+                new(0.024f, PostHeight - 0.036f), new(0.015f, PostHeight - 0.028f), new(0.015f, PostHeight + 0.07f),
+            });
+            standMesh = new Mesh { name = "Label Stand" };
+            data.CopyTo(standMesh);
+            return standMesh;
         }
 
         Bounds ComputeLocalBounds()
@@ -83,10 +101,12 @@ namespace VirtualMuseum.App
                 var t = UiKit.Wrap(a.title, UiKit.CharsFor(PlateW - 2 * Margin, TitleH), 2);
                 title.text = t;
                 var desc = string.IsNullOrWhiteSpace(a.description) ? "" : a.description;
-                int lines = Mathf.Max(1, Mathf.FloorToInt((PlateH - 0.05f - UiKit.LineCount(t) * TitleH * 1.05f - Margin) / (BodyH * 1.1f)));
+                float titleBottom = PlateH / 2f - 0.03f - UiKit.LineCount(t) * TitleH * 1.05f;
+                strip.localPosition = new Vector3(0, titleBottom - 0.008f, 0.001f);
+                int lines = Mathf.Max(1, Mathf.FloorToInt((titleBottom - BodyGap + PlateH / 2f - Margin) / (BodyH * 1.1f)));
                 body.text = UiKit.Wrap(desc, UiKit.CharsFor(PlateW - 2 * Margin, BodyH), lines);
                 body.transform.localPosition = new Vector3(body.transform.localPosition.x,
-                    PlateH / 2f - 0.03f - UiKit.LineCount(t) * TitleH * 1.05f - 0.012f, -0.002f);
+                    titleBottom - BodyGap, -0.002f);
             }
             PlaceLabel(a != null ? guide.GetRoom(a.roomId) : null);
             RefreshColours();
@@ -133,9 +153,7 @@ namespace VirtualMuseum.App
         {
             // RoomView clears every child renderer's tint on refresh (artwork warnings): re-apply ours.
             Tint.Set(plate.GetComponent<Renderer>(), PlateColor);
-            Tint.Set(strip.GetComponent<Renderer>(), UiKit.MutedText);
-            foreach (var r in label.GetComponentsInChildren<Renderer>())
-                if (r.name == "Post" || r.name == "Foot") Tint.Set(r, new Color(0.3f, 0.31f, 0.33f));
+            Tint.Set(strip.GetComponent<Renderer>(), UiKit.Brass);
         }
     }
 }

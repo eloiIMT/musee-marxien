@@ -7,16 +7,15 @@ using VirtualMuseum.App;
 namespace VirtualMuseum.AppEditor
 {
     /// <summary>
-    /// Look of the life-size museum: chevron parquet floor (Wood 0058, texturecan.com) and moulded ceilings with a
-    /// frosted skylight (pane model "glass window" by Noboa, CC-BY-4.0, see Assets/3D/Source~). Makes the materials and
-    /// gives them to the immersive <see cref="MuseumView"/> of the open scene. The miniatures keep their plain floor.
+    /// Look of the life-size museum: chevron parquet floor (Wood 0058, texturecan.com), coffered ceilings with a glass
+    /// lantern, panelled walls and the bronze frames of the labels and wall plan (all modelled in code). Makes the
+    /// materials and gives them to the immersive <see cref="MuseumView"/> and <see cref="VisitorMode"/> of the open scene. The miniatures keep their plain floor.
     /// Also the doors at the connections: arch "Arch7" of MuseumAsset by Vira Voloshyn (viravoloshyn.itch.io).
     /// </summary>
     public static class MuseumLookSetup
     {
         const string Materials = "Assets/Museum/Materials";
         const string Wood = "Assets/Museum/Textures/WoodFloor";
-        const string PanePath = "Assets/3D/GlassWindow.fbx";
         const string DoorPath = "Assets/3D/MuseumDoor.fbx";
         const float FloorTile = 1.6f; // metres per repeat of the parquet texture (two chevron columns)
 
@@ -25,17 +24,15 @@ namespace VirtualMuseum.AppEditor
         {
             var floor = FloorMaterial();
             // Cream walls, ceiling and doors (the doors are part of the wall), a lighter cream baseboard.
-            var wall = Lit("MuseumWall", new Color(0.96f, 0.92f, 0.83f), smoothness: 0.1f);
-            var trim = Lit("MuseumTrim", new Color(0.98f, 0.96f, 0.9f), smoothness: 0.3f);
-            var plaster = Lit("CeilingPlaster", new Color(0.95f, 0.91f, 0.82f), smoothness: 0.12f);
-            // The sun lights the ceiling from above only: a little emission stands for the daylight bounced off the
-            // floor and walls, so the plaster reads white like in a real gallery.
-            plaster.SetColor("_EmissionColor", new Color(0.43f, 0.4f, 0.34f));
-            plaster.EnableKeyword("_EMISSION");
-            plaster.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive; // None loses the keyword on reload
-            var frame = Lit("SkylightFrame", new Color(0.8f, 0.8f, 0.78f), smoothness: 0.35f, metallic: 0.3f);
-            var glass = GlassMaterial();
-            var pane = Model(PanePath);
+            var wall = Architecture("MuseumWall", new Color(0.96f, 0.92f, 0.83f));
+            var trim = Architecture("MuseumTrim", new Color(0.98f, 0.96f, 0.9f), bounce: new Color(0.1f, 0.1f, 0.1f));
+            // The sun lights the ceiling from above only: the bounce stands for the daylight reflected by the floor and
+            // walls, so the plaster reads white like in a real gallery.
+            var plaster = Architecture("CeilingPlaster", new Color(0.95f, 0.92f, 0.85f), bounce: new Color(0.48f, 0.48f, 0.46f));
+            var frame = Architecture("SkylightFrame", new Color(0.42f, 0.44f, 0.43f));
+            // Frosted glass, opaque (no overdraw on Quest): only its own light, bluer at the foot of the slopes.
+            var glass = Architecture("SkylightGlass", Color.black, occlusion: new Color(0.62f, 0.77f, 0.9f), glow: new Color(0.95f, 0.98f, 1f));
+            var bronze = Lit("PanelBronze", new Color(0.36f, 0.28f, 0.19f), smoothness: 0.55f, metallic: 0.55f);
             var door = Model(DoorPath);
             var doorDark = DoorDepthMaterial();
             AssetDatabase.SaveAssets();
@@ -54,15 +51,21 @@ namespace VirtualMuseum.AppEditor
             var c = so.FindProperty("ceiling");
             c.FindPropertyRelative("plaster").objectReferenceValue = plaster;
             c.FindPropertyRelative("trim").objectReferenceValue = trim;
-            c.FindPropertyRelative("skylightPane").objectReferenceValue = pane;
             c.FindPropertyRelative("glass").objectReferenceValue = glass;
             c.FindPropertyRelative("frame").objectReferenceValue = frame;
             so.FindProperty("buildDoors").boolValue = true;
             var d = so.FindProperty("doorStyle");
             d.FindPropertyRelative("model").objectReferenceValue = door;
-            d.FindPropertyRelative("frame").objectReferenceValue = wall;
+            d.FindPropertyRelative("frame").objectReferenceValue = trim;
             d.FindPropertyRelative("dark").objectReferenceValue = doorDark;
             so.ApplyModifiedProperties();
+            var mode = Object.FindAnyObjectByType<VisitorMode>(FindObjectsInactive.Include);
+            if (mode != null)
+            {
+                var modeSo = new SerializedObject(mode);
+                modeSo.FindProperty("frameMaterial").objectReferenceValue = bronze;
+                modeSo.ApplyModifiedProperties();
+            }
             // Skylight lighting while visiting (sun from above, even ambient), workshop lighting restored on leaving.
             if (view.GetComponent<SkylightLighting>() == null) Undo.AddComponent<SkylightLighting>(view.gameObject);
             EditorSceneManager.MarkSceneDirty(view.gameObject.scene);
@@ -136,22 +139,7 @@ namespace VirtualMuseum.AppEditor
             importer.SaveAndReimport();
         }
 
-        // ---------------------------------------------------------------- skylight
-
-        /// <summary>Frosted glass: matte, opaque (no overdraw on Quest), glowing with the daylight behind it.</summary>
-        static Material GlassMaterial()
-        {
-            var m = Lit("SkylightGlass", new Color(0.95f, 0.97f, 1f, 1f), smoothness: 0.2f);
-            m.SetFloat("_Surface", 0f);   // opaque: frosted glass shows nothing of the sky anyway
-            m.SetFloat("_Cull", 0f);      // both faces
-            m.SetFloat("_ReceiveShadows", 0f);
-            m.SetColor("_EmissionColor", new Color(0.82f, 0.86f, 0.9f));
-            m.EnableKeyword("_EMISSION");
-            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-            Validate(m);
-            m.SetShaderPassEnabled("ShadowCaster", false);
-            return m;
-        }
+        // ---------------------------------------------------------------- doors
 
         static GameObject Model(string path)
         {
@@ -168,8 +156,6 @@ namespace VirtualMuseum.AppEditor
             return AssetDatabase.LoadAssetAtPath<GameObject>(path);
         }
 
-        // ---------------------------------------------------------------- doors
-
         /// <summary>Inside of the doors: a passage going on behind the wall into the dark (parquet floor, cream walls).</summary>
         static Material DoorDepthMaterial()
         {
@@ -180,9 +166,9 @@ namespace VirtualMuseum.AppEditor
             m.shader = shader;
             m.SetTexture("_FloorTex", AssetDatabase.LoadAssetAtPath<Texture2D>(Wood + "/WoodFloor_Color.jpg"));
             m.SetFloat("_FloorTile", FloorTile);
-            // Like the lit room at the threshold, measured on it (linear): its walls, and its floor as
+            // Like the lit room at the threshold, measured on it (linear): the arch's jambs, and its floor as
             // albedo * diffuse + sheen + grazing sheen (sky reflection). Then a short passage, dark quickly.
-            m.SetColor("_WallColor", new Color(0.62f, 0.53f, 0.39f));
+            m.SetColor("_WallColor", new Color(0.62f, 0.56f, 0.45f));
             m.SetColor("_FloorDiffuse", new Color(1.08f, 1.075f, 1.006f));
             m.SetColor("_FloorSheen", new Color(0.059f, 0.048f, 0.047f));
             m.SetColor("_FloorFresnel", new Color(0.023f, 0.12f, 0.224f));
@@ -193,6 +179,27 @@ namespace VirtualMuseum.AppEditor
         }
 
         // ---------------------------------------------------------------- materials
+
+        /// <summary>Walls, plaster and skylight: Museum/Architecture (occlusion stored in the meshes).</summary>
+        static Material Architecture(string name, Color color, Color? occlusion = null, Color? bounce = null, Color? glow = null)
+        {
+            var path = Materials + "/" + name + ".mat";
+            var shader = Shader.Find("Museum/Architecture");
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null || m.shader != shader)
+            {
+                // a new material's content: nothing is left of the previous shader's properties and keywords
+                var fresh = new Material(shader) { name = name };
+                if (m == null) { AssetDatabase.CreateAsset(fresh, path); m = fresh; }
+                else { EditorUtility.CopySerialized(fresh, m); Object.DestroyImmediate(fresh); }
+            }
+            m.SetColor("_BaseColor", color);
+            m.SetColor("_OcclusionColor", occlusion ?? new Color(0.6f, 0.52f, 0.44f));
+            m.SetColor("_Bounce", bounce ?? Color.black);
+            m.SetColor("_Glow", glow ?? Color.black);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
 
         static Material Lit(string name, Color color, float smoothness, float metallic = 0f)
         {

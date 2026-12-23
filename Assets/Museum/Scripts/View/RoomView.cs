@@ -23,6 +23,7 @@ namespace VirtualMuseum.App
         Transform[] holeParts;   // floor around the elevator opening (immersive museum only)
         float floorTile;         // metres per repeat of the floor texture; 0 = material's own tiling
         RoomCeiling ceiling;     // life-size museum only
+        RoomWalls walls;         // life-size museum only: visible inner faces, the wall cubes then only collide
         float holeHalf;
         Vector2 holeCentre;
         TextMesh label;
@@ -215,14 +216,26 @@ namespace VirtualMuseum.App
             Layout();
         }
 
-        /// <summary>Give the room a moulded ceiling with a skylight (life-size museum); shown while expanded.</summary>
+        /// <summary>
+        /// Give the room a moulded ceiling with a skylight and panelled walls (life-size museum); shown while expanded, in
+        /// place of the plain walls.
+        /// </summary>
         public void EnableCeiling(CeilingStyle style)
         {
             if (ceiling != null || style == null) return;
             ceiling = new GameObject("Plafond").AddComponent<RoomCeiling>();
             ceiling.transform.SetParent(transform, false);
             ceiling.Init(style);
+            walls = new GameObject("Murs intérieurs").AddComponent<RoomWalls>();
+            walls.transform.SetParent(transform, false);
+            walls.Init(wallN.GetComponent<Renderer>().sharedMaterial, style.trim != null ? style.trim : style.plaster);
             Layout();
+        }
+
+        /// <summary>Doors of this room (life-size museum): the wall panels leave them free, see <see cref="RoomWalls.SetDoors"/>.</summary>
+        public void SetDoors(IEnumerable<(Vector3 normal, Vector3 middle, float width)> doors)
+        {
+            if (walls != null) walls.SetDoors(doors);
         }
 
         /// <summary>Replace the walls' material (e.g. translucent on the miniature); they then cast no shadow.</summary>
@@ -301,7 +314,13 @@ namespace VirtualMuseum.App
             if (ceiling != null)
             {
                 ceiling.gameObject.SetActive(expanded);
-                if (expanded) ceiling.Build(w - e, l - e, h);
+                walls.gameObject.SetActive(expanded);
+                foreach (var wall in new[] { wallN, wallS, wallE, wallW }) wall.GetComponent<Renderer>().enabled = !expanded;
+                if (expanded)
+                {
+                    ceiling.Build(w - e, l - e, h);
+                    walls.Build(w - e, l - e, h);
+                }
             }
             if (label != null)
             {
