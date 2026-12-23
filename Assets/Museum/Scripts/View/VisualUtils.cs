@@ -50,6 +50,22 @@ namespace VirtualMuseum.App
         }
     }
 
+    /// <summary>
+    /// Alpha-clipped unlit materials for the icons drawn in code. Copied from Resources/IconCutout.mat rather than built
+    /// with EnableKeyword: Unity strips from the APK every shader variant that no material asset uses, and the icons
+    /// would then be opaque squares on the headset only.
+    /// </summary>
+    public static class Cutout
+    {
+        static Material template;
+
+        public static Material Create(Texture2D tex, string materialName)
+        {
+            if (template == null) template = Resources.Load<Material>("IconCutout");
+            return new Material(template) { name = materialName, mainTexture = tex };
+        }
+    }
+
     /// <summary>World-space text using the built-in font (no TextMeshPro setup needed).</summary>
     public static class Labels
     {

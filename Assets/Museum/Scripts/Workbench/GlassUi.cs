@@ -124,22 +124,7 @@ namespace VirtualMuseum.App
         {
             if (iconMaterials.TryGetValue(kind, out var cached) && cached != null) return cached;
             var tex = DrawIcon(kind, 64);
-            Material mat;
-            var urp = Shader.Find("Universal Render Pipeline/Unlit");
-            if (urp != null)
-            {
-                mat = new Material(urp);
-                mat.SetTexture("_BaseMap", tex);
-                mat.SetFloat("_AlphaClip", 1f);
-                mat.SetFloat("_Cutoff", 0.5f);
-                mat.EnableKeyword("_ALPHATEST_ON");
-            }
-            else
-            {
-                mat = new Material(Shader.Find("Unlit/Transparent Cutout"));
-            }
-            mat.name = $"Icon {kind} (runtime)";
-            mat.mainTexture = tex;
+            var mat = Cutout.Create(tex, $"Icon {kind} (runtime)");
             iconMaterials[kind] = mat;
             return mat;
         }

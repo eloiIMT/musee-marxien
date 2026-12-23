@@ -1,5 +1,7 @@
 # Plan détaillé — Maquette, salles, génération (partie Eloi)
 
+> **Plan initial (16/11/2026), gardé pour l'historique.** L'architecture a changé : pas de table mais un tableau vertical ; `ArtworkView`, `ConnectionView`, `RoomSelection`, `ConnectHandle`, `HeightHandle` et `TourPathView` n'existent pas dans le code. Voir plutôt `MuseumView`, `RoomView`, `Maquette`, `ConnectionLayout`, `HeightSlider` et `TourScreen` dans `Assets/Museum/Scripts/`. Les justifications en fin de document restent utiles pour le rapport.
+
 Périmètre : représentation du musée (2 échelles), maquette sur table, édition des salles et connexions, ligne de parcours.
 Hors périmètre : locomotion visiteur, écran UI, gacha/bac, guidage (mais ils consomment `MuseumView`).
 

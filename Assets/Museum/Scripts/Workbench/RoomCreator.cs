@@ -135,17 +135,7 @@ namespace VirtualMuseum.App
             }
             tex.SetPixels(pixels);
             tex.Apply(true, true);
-            var urp = Shader.Find("Universal Render Pipeline/Unlit");
-            if (urp != null)
-            {
-                markerMaterial = new Material(urp) { name = "Create Room Marker (runtime)" };
-                markerMaterial.SetTexture("_BaseMap", tex);
-                markerMaterial.SetFloat("_AlphaClip", 1f);
-                markerMaterial.SetFloat("_Cutoff", 0.5f);
-                markerMaterial.EnableKeyword("_ALPHATEST_ON");
-            }
-            else markerMaterial = new Material(Shader.Find("Unlit/Transparent Cutout")) { name = "Create Room Marker (runtime)" };
-            markerMaterial.mainTexture = tex;
+            markerMaterial = Cutout.Create(tex, "Create Room Marker (runtime)");
             return markerMaterial;
         }
 

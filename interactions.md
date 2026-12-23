@@ -2,6 +2,21 @@
 
 Statut : **décidé** = validé en séance · **proposé** = recommandation en attente de réponse.
 
+> **Écarts avec le code (relevés le 23/12/2026).** Le code fait foi ; la suite du document garde les décisions d'origine.
+>
+> | Section | Prévu ici | Dans le code |
+> |---|---|---|
+> | 2.3, 5 | Grip pour saisir | Gâchette pour cliquer **et** saisir ; le grip ne fait rien (`TriggerRouter`) |
+> | 2.2 | Seule la salle survolée ou sélectionnée est en 3D | Les deux à la fois si elles sont différentes (`Maquette`) |
+> | 2.5, 5 | Câble tiré d'un côté à l'autre, bouton « Déconnecter » | Mode Liaison : gâchette sur une autre salle pour la relier ou la délier (`Maquette`) |
+> | 5 | Point d'attache libre pendant la session | Portes placées automatiquement (`ConnectionLayout`) |
+> | 5 | Hauteur : poignée tirée vers soi | Curseur horizontal sur le plan (`HeightSlider`) |
+> | 3, 4.2, 6 | Téléporteur provisoire, portes-portails en V2 | Ascenseur animé (`ElevatorRide`) et portes (`DoorPortal`) en place |
+> | 3 | Arrivée dans la première salle du parcours | Arrivée dans la première salle du musée (`VisitorMode`) |
+> | 5 | Œuvre survolée : contour, titre, panneau | Œuvre inerte, texte sur un cartel au sol (`ArtworkTarget`) |
+> | 5 | Validation d'étape, montre, guidage, boutons de parcours dans l'ascenseur | Absents du code ; l'écran de l'atelier édite les parcours et choisit celui proposé aux visiteurs (`TourScreen`) |
+> | 5 | Onglet Fichier, « Vider le bac » | Absents ; sauvegarde automatique quand une œuvre est posée ou rangée, mais le musée ne se recharge que par le menu Editor **Museum > Load** du backend |
+
 ---
 
 ## 1. Matériel et entrées

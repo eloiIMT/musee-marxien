@@ -89,36 +89,15 @@ namespace VirtualMuseum.App
         // Unity null checks (not ??=): a material destroyed with the scene must be rebuilt, not reused.
         static Material IconMaterial()
         {
-            if (iconMaterial == null) iconMaterial = CutoutMaterial(DrawIcon(128, new Color(0.9f, 0.15f, 0.15f, 1f), Sample), "Trash Icon (runtime)");
+            if (iconMaterial == null) iconMaterial = Cutout.Create(DrawIcon(128, new Color(0.9f, 0.15f, 0.15f, 1f), Sample), "Trash Icon (runtime)");
             return iconMaterial;
         }
 
         /// <summary>White check mark on the same red disc as the trash.</summary>
         static Material ConfirmMaterial()
         {
-            if (confirmMaterial == null) confirmMaterial = CutoutMaterial(DrawIcon(128, new Color(0.9f, 0.15f, 0.15f, 1f), SampleCheck), "Confirm Icon (runtime)");
+            if (confirmMaterial == null) confirmMaterial = Cutout.Create(DrawIcon(128, new Color(0.9f, 0.15f, 0.15f, 1f), SampleCheck), "Confirm Icon (runtime)");
             return confirmMaterial;
-        }
-
-        static Material CutoutMaterial(Texture2D tex, string materialName)
-        {
-            Material material;
-            var urp = Shader.Find("Universal Render Pipeline/Unlit");
-            if (urp != null)
-            {
-                material = new Material(urp) { name = materialName };
-                material.SetTexture("_BaseMap", tex);
-                // Alpha clipping cuts the transparent corners around the disc.
-                material.SetFloat("_AlphaClip", 1f);
-                material.SetFloat("_Cutoff", 0.5f);
-                material.EnableKeyword("_ALPHATEST_ON");
-            }
-            else
-            {
-                material = new Material(Shader.Find("Unlit/Transparent Cutout")) { name = materialName };
-            }
-            material.mainTexture = tex;
-            return material;
         }
 
         /// <summary>White check mark on a disc of <paramref name="bg"/>.</summary>

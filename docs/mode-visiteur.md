@@ -1,34 +1,40 @@
-# Vue visiteur : implémentation (20/11/2026)
+# Vue visiteur : implémentation (20/11/2026, revue le 23/12/2026)
 
 Code : `Assets/Museum/Scripts/Visitor/` (+ `Model/MuseumPaths.cs`, shaders `Museum/Overlay` et `Museum/WorldText`).
-Installation dans une scène qui a déjà la maquette : **Tools > Virtual Museum > Add Visitor Mode** (déjà fait dans `Sandbox_Maquette.unity`).
+Installation dans une scène qui a déjà la maquette : **Tools > Virtual Museum > Add Visitor Mode** (déjà fait dans `Sandbox_Maquette.unity` et dans la scène de l'APK, `VirtualMuseum.unity`).
+L'ascenseur s'ajoute ensuite avec **Tools > Virtual Museum > Add Elevator**.
 Les parcours ne sont pas gérés ici : la vue visiteur ne lit ni ne modifie la session du backend.
 **Aucun texte flottant** : tout texte lu par le visiteur fait partie du monde (cartels au sol, plan mural), et il est masqué par les murs et les objets comme n'importe quel objet.
 
 ## Déroulé
 
-1. **Atelier → bouton « Vue visiteur »** (à droite du plan, sous « Nouvelle salle ») : téléportation provisoire.
-2. **Transition** : fondu au noir + son, **sans aucun texte** ni pendant ni après, puis arrivée au centre de la première salle, face à son plan mural.
+1. **Atelier → levier de l'ascenseur**, abaissé à la main (le rayon ne l'atteint pas).
+2. **Transition** : montée continue dans un tube, **sans fondu ni texte** ; les deux mondes sont échangés pendant que seules les parois sont visibles. Arrivée par une trappe dans la première salle, au pied de son levier, dos au mur.
 3. **Dans le musée** :
-   - joystick gauche = déplacement continu dans la direction de la **manette gauche**, 1,4 m/s ; joystick droit = rotation par crans de 45° ; **vignette** pendant le déplacement ;
-   - **plan mural** de la salle courante : salle bleue = ici, flèche rouge = position + orientation, salles vertes = reliées (gâchette = téléportation avec fondu, arrivée face à la salle de provenance), grises = non reliées (refus expliqué, avec la salle à traverser d'abord) ;
-   - **œuvres** : chaque œuvre a son **cartel**, un pupitre posé au sol à sa droite (vu de face), plaque inclinée à ~1 m : titre + description de l'instance. Pointer l'œuvre au rayon = contour blanc + cartel éclairé (lien œuvre ↔ cartel).
-4. **Bouton « Retour à l'atelier »** sous le plan mural : retour à l'endroit quitté dans l'atelier.
+   - joystick gauche = déplacement continu dans la direction de la **manette gauche**, 1,4 m/s ; joystick droit = rotation par crans de 45° ; **vignette** pendant le déplacement (dans les deux modes) ;
+   - **plan mural** de la salle courante : salle bleue = ici, flèche rouge = position + orientation, salles vertes = reliées (gâchette = téléportation avec fondu), grises = non reliées (refusées). Nord en haut, même échelle et même centre dans toutes les salles ;
+   - **portes** : une arche sombre par connexion, avec le nom de l'autre salle ; la franchir mène devant la porte correspondante (fondu court) ;
+   - **œuvres** : chaque œuvre a son **cartel**, un pupitre posé au sol à sa droite (vu de face), plaque inclinée à ~1 m : titre + description de l'instance. L'œuvre elle-même est inerte : ni collider, ni réaction au rayon.
+4. **Levier à côté du plan mural** : l'ascenseur redescend dans l'atelier.
 
 ## Architecture
 
 | Classe | Rôle |
 |---|---|
-| `VisitorMode` | Bascule de mode (affiche l'atelier **ou** le musée échelle 1, jamais les deux : pas de chevauchement quelles que soient les salles créées), transitions avec fondu, déplacement du rig, réglages de locomotion |
+| `VisitorMode` | Bascule de mode (affiche l'atelier **ou** le musée échelle 1, jamais les deux : pas de chevauchement quelles que soient les salles créées), fondu entre salles, déplacement du rig, réglages de locomotion |
 | `VisitorGuide` | Salle courante, câblage des œuvres de la vue immersive |
 | `RoomPlan` | Plan mural unique, replacé sur un mur de la salle courante (mur avec le moins d'œuvres). `MuseumView` miniature sur les mêmes données que la maquette |
-| `VisitorTeleportButton` | Bouton provisoire atelier → vue visiteur |
-| `ArtworkTarget` | Œuvre pointable (collider englobant, contour) + son cartel au sol |
+| `ElevatorRide`, `ElevatorLever`, `ElevatorShaft` | Trajet en ascenseur entre l'atelier et le musée |
+| `MuseumStation` | Place du plan mural, du levier et de la plateforme dans une salle |
+| `DoorPortal` | Porte à l'échelle 1, placée par `ConnectionLayout` |
+| `ArtworkTarget` | Œuvre (inerte) + son cartel au sol |
 | `CameraOverlay` | Fondu et vignette de confort (aucun texte) |
 | `UiKit` | Plaques, textes à profondeur (`Museum/WorldText`), boutons, sons |
 | `MuseumPaths` | BFS sur le graphe des salles (testé en EditMode) |
 
 ## Justifications (rapport)
+
+> À réécrire, le code a changé depuis : « Passage entre salles par le plan mural » (les portes existent maintenant), « Plan orienté vers l'avant » (il est nord en haut) et « Fondu sans texte à chaque saut » (l'ascenseur n'a pas de fondu).
 
 | Choix | Alternatives | Raison / limite |
 |---|---|---|

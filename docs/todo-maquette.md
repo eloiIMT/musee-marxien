@@ -1,5 +1,7 @@
 # Todo — Maquette et salles
 
+> **Liste non tenue à jour depuis le début du projet.** Une case vide ne veut pas dire que la tâche reste à faire : vérifier dans `Assets/Museum/`. Encore ouvert au 23/12/2026 : l'application n'est que dans `Sandbox_Maquette.unity`, alors que la seule scène des Build Settings est `Assets/Scenes/VirtualMuseum.unity` (étape 8).
+
 Checklist actionnable. Détails techniques : [plan-maquette.md](plan-maquette.md).
 Légende : `[x]` fait · `[ ]` à faire · ⏱ estimation · 🧪 test de validation.
 
