@@ -75,11 +75,13 @@ namespace VirtualMuseum.App
                 pendingRoomId = null;
                 maquette.SelectRoom(null); // detach the gizmo before the room view is destroyed
                 maquette.Api.DeleteRoom(id);
+                Feedback.Play(Cue.Delete);
                 maquette.Toast($"« {room.name} » supprimée");
                 return;
             }
             pendingRoomId = id;
             deadline = Time.time + ConfirmWindow;
+            Feedback.Play(Cue.Warn);
             int count = maquette.Api.GetArtworksInRoom(id).Count;
             maquette.Toast($"Supprimer « {room.name} »{(count > 0 ? $" et ses {count} œuvre(s)" : "")} ?\nCliquez sur la coche pour confirmer", true);
         }

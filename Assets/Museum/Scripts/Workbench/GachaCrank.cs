@@ -20,7 +20,7 @@ namespace VirtualMuseum.App
         [SerializeField] Transform knob;
         [SerializeField] GachaDispenser dispenser;
         [SerializeField] float degreesPerCapsule = 360f;
-        [Tooltip("A haptic click every this many degrees.")]
+        [Tooltip("A click (sound and vibration) every this many degrees, higher and higher up to the capsule.")]
         [SerializeField] float notchDegrees = 45f;
 
         XRSimpleInteractable interactable;
@@ -67,6 +67,8 @@ namespace VirtualMuseum.App
         {
             turningInteractor = args.interactorObject;
             previousHandRotation = HandRotation(turningInteractor);
+            Feedback.Hand = turningInteractor.handedness;
+            Feedback.Play(Cue.LeverGrab, at: transform.position);
         }
 
         void OnSelectExited(SelectExitEventArgs args)
@@ -91,7 +93,7 @@ namespace VirtualMuseum.App
             if (degrees <= 0f) return;
             if (dispenser != null && dispenser.HasWaitingCapsule)
             {
-                Buzz(0.08f, 0.02f); // locked until the capsule is taken
+                Click(Cue.CrankLocked); // until the capsule is taken
                 return;
             }
 
@@ -101,12 +103,12 @@ namespace VirtualMuseum.App
             ApplyKnobPose();
 
             if (notchDegrees > 0f && Mathf.Floor(progress / notchDegrees) > Mathf.Floor(before / notchDegrees))
-                Buzz(0.25f, 0.03f);
+                Click(Cue.CrankNotch, 1f + 0.5f * progress / degreesPerCapsule);
 
             if (progress >= degreesPerCapsule)
             {
                 progress = 0f;
-                if (dispenser != null && dispenser.Dispense()) Buzz(0.7f, 0.15f);
+                if (dispenser != null && dispenser.Dispense()) Click(Cue.CrankDone);
             }
         }
 
@@ -118,10 +120,7 @@ namespace VirtualMuseum.App
                                         transform.rotation * spin * knobLocalRotation);
         }
 
-        void Buzz(float amplitude, float duration)
-        {
-            if (turningInteractor is XRBaseInputInteractor input) input.SendHapticImpulse(amplitude, duration);
-        }
+        void Click(Cue cue, float pitch = 1f) => Feedback.Play(cue, turningInteractor?.handedness, transform.position, pitch);
 
         /// <summary>Signed angle (degrees) of <paramref name="delta"/> around <paramref name="axis"/>.</summary>
         public static float TwistAngle(Quaternion delta, Vector3 axis)

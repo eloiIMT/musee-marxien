@@ -201,24 +201,6 @@ namespace VirtualMuseum.AppEditor
             model.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
             model.transform.position += originalCenter - GetCombinedBounds(renderers).center;
 
-            var displayMaterial = GetOrCreateMaterial("GachaDisplay", new Color(0.08f, 0.09f, 0.11f), false);
-
-            var front = bounds.min.z - 0.06f;
-            var signPosition = new Vector3(bounds.center.x, bounds.min.y + bounds.size.y * 0.62f + 0.17f, front);
-            var sign = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            sign.name = "Gacha Instructions";
-            UnityEngine.Object.DestroyImmediate(sign.GetComponent<Collider>());
-            sign.transform.SetParent(machine.transform, true);
-            sign.transform.position = signPosition;
-            sign.transform.localScale = Vector3.one * (1f / machine.transform.lossyScale.x);
-            sign.transform.localScale = Vector3.Scale(sign.transform.localScale, new Vector3(0.42f, 0.18f, 0.025f));
-            sign.GetComponent<Renderer>().sharedMaterial = displayMaterial;
-
-            var instructions = CreateText(machine.transform, "Gacha Instructions Text", GachaInstructions,
-                signPosition + new Vector3(0f, 0f, -0.014f), 0.0028f, 42, Color.white);
-            instructions.alignment = TextAlignment.Center;
-            instructions.anchor = TextAnchor.MiddleCenter;
-
             var dispenser = machine.AddComponent<GachaDispenser>();
             var (capsuleColor, capsuleClear) = GachaCapsuleMaterials.GetOrCreate();
             GachaCapsuleMaterials.Assign(dispenser, capsuleColor, capsuleClear);
@@ -228,7 +210,6 @@ namespace VirtualMuseum.AppEditor
             return machine;
         }
 
-        const string GachaInstructions = "TOURNEZ LA MANIVELLE\nGACHETTE + TOURNER LE POIGNET";
         const string GachaKnobName = "Top_Circle_Low";
         const float GachaCapsuleDiameter = 0.1f;
         // Machine-local points (every machine is built by CreateGachaMachine, so they hold for every copy), measured
@@ -266,20 +247,13 @@ namespace VirtualMuseum.AppEditor
             }
         }
 
-        /// <summary>Old machines: front button + tray at the bottom. Replace them with the knob and the right-hand cup.</summary>
+        /// <summary>Old machines: front button + tray at the bottom, black instructions sign. Replace them with the knob, the right-hand cup and the neon instructions.</summary>
         static void UpgradeGachaMachine(Transform machine)
         {
             foreach (var name in new[] { "Press To Dispense Button", "Capsule Output Tray", "Capsule Output Label" })
             {
                 var old = machine.Find(name);
                 if (old != null) Undo.DestroyObjectImmediate(old.gameObject);
-            }
-
-            var text = machine.Find("Gacha Instructions Text");
-            if (text != null && text.TryGetComponent<TextMesh>(out var mesh))
-            {
-                Undo.RecordObject(mesh, "Gacha instructions");
-                mesh.text = GachaInstructions;
             }
 
             var dispenser = machine.GetComponent<GachaDispenser>();
@@ -336,6 +310,7 @@ namespace VirtualMuseum.AppEditor
 
             var (neonTube, neonGlow) = GachaCrankHintSetup.GetOrCreateMaterials();
             GachaCrankHintSetup.AddTo(turn, dispenser, neonTube, neonGlow);
+            GachaCrankHintSetup.AddSign(machine, neonTube, neonGlow);
         }
 
         static Bounds GetCombinedBounds(Renderer[] renderers)
@@ -343,27 +318,6 @@ namespace VirtualMuseum.AppEditor
             var bounds = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
             return bounds;
-        }
-
-        static TextMesh CreateText(Transform parent, string objectName, string value, Vector3 position,
-                                   float characterSize, int fontSize, Color color)
-        {
-            var textObject = new GameObject(objectName);
-            textObject.transform.SetParent(parent, true);
-            textObject.transform.position = position;
-            textObject.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-            var inverseScale = 1f / parent.lossyScale.x;
-            textObject.transform.localScale = new Vector3(-inverseScale, inverseScale, inverseScale);
-            var text = textObject.AddComponent<TextMesh>();
-            text.text = value;
-            text.anchor = TextAnchor.MiddleCenter;
-            text.alignment = TextAlignment.Center;
-            text.fontSize = fontSize;
-            text.characterSize = characterSize;
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            text.color = color;
-            text.GetComponent<MeshRenderer>().sharedMaterial = text.font.material;
-            return text;
         }
 
         static void Configure(MuseumView view, MuseumBackend backend, Material floor, Material wall, Material cable,

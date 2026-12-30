@@ -143,7 +143,6 @@ namespace VirtualMuseum.App
             float mFrom = museumShaft.HatchY - swapHeadroom - head, mTo = 0f;
             float leg1 = wTo - wFrom;
             workshopShaft.LightOn = true;
-            Sounds.Play(Sounds.Whoosh, 0.4f);
 
             bool swapped = false;
             float hatchStart = 0f;
@@ -165,6 +164,7 @@ namespace VirtualMuseum.App
                     workshopShaft.LightOn = false;
                     workshopLever.ResetLever(true);
                     hatchStart = Time.time;
+                    PlayHatch();
                 }
                 museumShaft.PlatformHeight = mFrom + (s - leg1);
                 museumShaft.HatchOpen = (Time.time - hatchStart) / hatchTime;
@@ -192,7 +192,6 @@ namespace VirtualMuseum.App
             float wFrom = workshopShaft.FarEndY - swapHeadroom - head, wTo = workshopShaft.RestHeight;
             float leg1 = mFrom - mTo;
             museumShaft.LightOn = true;
-            Sounds.Play(Sounds.Whoosh, 0.4f);
 
             bool swapped = false;
             float closeStart = -1f;
@@ -203,7 +202,11 @@ namespace VirtualMuseum.App
                     museumShaft.PlatformHeight = mFrom - s;
                     Stick(museumShaft);
                     // close the hatch as soon as the head is under it
-                    if (closeStart < 0 && museumShaft.PlatformHeight + head < museumShaft.HatchY - 0.12f) closeStart = Time.time;
+                    if (closeStart < 0 && museumShaft.PlatformHeight + head < museumShaft.HatchY - 0.12f)
+                    {
+                        closeStart = Time.time;
+                        PlayHatch();
+                    }
                     if (closeStart >= 0) museumShaft.HatchOpen = 1f - (Time.time - closeStart) / hatchTime;
                     return;
                 }
@@ -239,14 +242,26 @@ namespace VirtualMuseum.App
             float total = Mathf.Max(0.01f, leg1 + leg2);
             float duration = Mathf.Max(3f, 1.5f * total / speed); // smoothstep: peak speed = 1.5 x average
             float nextPulse = 0f;
+            var hum = Feedback.Loop(Cue.ElevatorHum);
             for (float t = 0; t < duration; t += Time.deltaTime)
             {
                 step(total * ElevatorGeometry.Ease(t / duration));
+                if (hum != null)
+                {
+                    // The motor follows the speed: silent at both ends, louder and higher in the middle.
+                    float x = t / duration, speedFactor = 4f * x * (1f - x);
+                    hum.volume = CuePalette.Get(Cue.ElevatorHum).volume * Mathf.Sqrt(speedFactor);
+                    hum.pitch = 0.75f + 0.35f * speedFactor;
+                }
                 if (t >= nextPulse) { Rumble(t / duration); nextPulse = t + RumblePeriod; }
                 yield return null;
             }
             step(total);
+            if (hum != null) Destroy(hum.gameObject);
+            Feedback.PlayBoth(Cue.Arrive);
         }
+
+        void PlayHatch() => Feedback.PlayAt(Cue.Hatch, museumShaft.transform.TransformPoint(Vector3.up * museumShaft.HatchY));
 
         const float RumblePeriod = 0.05f;
 
@@ -259,8 +274,7 @@ namespace VirtualMuseum.App
             float speedFactor = 4f * x * (1f - x);
             float noise = Mathf.PerlinNoise(Time.time * 9f, 0.3f);
             float amplitude = Mathf.Clamp01(0.08f + 0.3f * speedFactor * (0.6f + 0.8f * noise));
-            UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics.HapticsUtility.SendHapticImpulse(
-                amplitude, RumblePeriod * 1.5f, UnityEngine.XR.Interaction.Toolkit.Inputs.Haptics.HapticsUtility.Controller.Both);
+            Feedback.Rumble(amplitude, RumblePeriod * 1.5f);
         }
 
         float HeadHeight()

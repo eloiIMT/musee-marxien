@@ -68,6 +68,7 @@ namespace VirtualMuseum.App
             Guide = GetComponent<VisitorGuide>();
             if (TriggerRouter.Instance == null && FindAnyObjectByType<TriggerRouter>() == null)
                 new GameObject("Trigger Router").AddComponent<TriggerRouter>();
+            gameObject.AddComponent<LocomotionFeedback>();
         }
 
         void Start()
@@ -79,6 +80,7 @@ namespace VirtualMuseum.App
             // The session starts from the example museum (no save is loaded): its artworks face the wall plan, like the
             // ones placed from the gacha, so the visitor arriving by the elevator sees their fronts and labels.
             MuseumStation.TurnArtworksToPlan(Api);
+            ArtworkPlacement.SettlePaintings(Api);
         }
 
         // ---------------------------------------------------------------- mode changes (driven by the elevator)
@@ -126,6 +128,7 @@ namespace VirtualMuseum.App
             var data = Api.Data;
             var room = data.rooms.Find(r => r.id == roomId);
             if (room == null) return;
+            Feedback.Play(Cue.Teleport);
             StartCoroutine(QuickTransition(() =>
             {
                 Guide?.OnArrived(room.id); // moves the elevator station (and its floor opening) to this room
@@ -140,7 +143,7 @@ namespace VirtualMuseum.App
         public void TeleportThroughDoor(string roomId, Vector3 feetWorld, Vector3 forward)
         {
             if (Busy || Mode != AppMode.Visitor || Api.GetRoom(roomId) == null) return;
-            Sounds.Play(Sounds.Whoosh, 0.25f);
+            Feedback.PlayBoth(Cue.Doorway);
             StartCoroutine(QuickTransition(() =>
             {
                 Guide?.OnArrived(roomId, immersive.transform.InverseTransformPoint(feetWorld));

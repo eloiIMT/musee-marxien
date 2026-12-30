@@ -9,13 +9,14 @@ namespace VirtualMuseum.App
     /// grab (the ray cannot reach it: <see cref="NearOnlyInteractable"/>), and lower it. The handle starts up (OFF,
     /// +42° about the lever's X axis) and points at the hand; past <see cref="FireAngle"/> it locks down (ON, -42°) and
     /// raises <see cref="Pulled"/>. Let go before that, it springs back. <see cref="ResetLever"/> unlocks it.
+    /// It clicks every <see cref="NotchAngle"/>, lower and lower, down to a heavy clunk when it locks.
     /// This transform = point of the wall at the middle of the base; -Z = out of the wall (towards the user). The model
     /// (a floor lever) is turned so its base lies flat on the wall: its "up" points out of the wall, its OFF side up.
     /// </summary>
     public class ElevatorLever : MonoBehaviour
     {
         public const float OffAngle = 42f, OnAngle = -42f, FireAngle = -34f;
-        const float ReturnSpeed = 160f, FollowSharpness = 20f;
+        const float ReturnSpeed = 160f, FollowSharpness = 20f, NotchAngle = 11f;
         /// <summary>Middle of the grip crossbar above the pivot, model units (build_lever.py prints it).</summary>
         const float GripHeight = 0.96f;
 
@@ -35,6 +36,9 @@ namespace VirtualMuseum.App
         NearOnlyInteractable interactable;
         TextMesh message;
         float angle = OffAngle, messageUntil;
+        float notchAngle = OffAngle; // where it last clicked
+        float springFrom;            // degrees to spring back over: the harder the knock at the top
+        UnityEngine.XR.Interaction.Toolkit.Interactors.InteractorHandedness handedness;
         bool locked;
 
         /// <summary>For a lever created at runtime: call on an INACTIVE object, before it is activated.</summary>
@@ -65,7 +69,7 @@ namespace VirtualMuseum.App
             interactable = grab.AddComponent<NearOnlyInteractable>();
             interactable.Volume = volume;
             interactable.selectEntered.AddListener(OnGrab);
-            interactable.selectExited.AddListener(_ => hand = null);
+            interactable.selectExited.AddListener(_ => LetGo());
 
             // Framed plaque on the wall, under the base (half-height 0.97 model units): clear of whatever is beside the lever.
             const float labelHeight = 0.03f, padding = 0.016f;
@@ -89,6 +93,15 @@ namespace VirtualMuseum.App
         {
             if (locked) return;
             hand = args.interactorObject.transform;
+            notchAngle = angle;
+            Feedback.Hand = handedness = args.interactorObject.handedness;
+            Feedback.Play(Cue.LeverGrab, at: GripPosition);
+        }
+
+        void LetGo()
+        {
+            hand = null;
+            springFrom = OffAngle - angle;
         }
 
         void Update()
@@ -102,8 +115,17 @@ namespace VirtualMuseum.App
                 float target = Mathf.Clamp(ElevatorGeometry.AngleTowards(p), OnAngle, OffAngle);
                 angle = Mathf.Lerp(angle, target, 1f - Mathf.Exp(-FollowSharpness * Time.deltaTime));
                 if (angle <= FireAngle) Fire();
+                else if (Mathf.Abs(angle - notchAngle) >= NotchAngle)
+                {
+                    notchAngle = angle;
+                    Feedback.Play(Cue.LeverNotch, handedness, GripPosition, Mathf.Lerp(0.8f, 1.2f, Mathf.InverseLerp(FireAngle, OffAngle, angle)));
+                }
             }
-            else angle = Mathf.MoveTowards(angle, OffAngle, ReturnSpeed * Time.deltaTime);
+            else if (angle < OffAngle)
+            {
+                angle = Mathf.MoveTowards(angle, OffAngle, ReturnSpeed * Time.deltaTime);
+                if (angle >= OffAngle && springFrom > 4f) Feedback.PlayAt(Cue.LeverReturn, GripPosition, Mathf.Clamp01(springFrom / 40f));
+            }
             Apply();
 
             if (message.text.Length > 0 && Time.time > messageUntil) message.text = "";
@@ -116,15 +138,15 @@ namespace VirtualMuseum.App
             locked = true;
             hand = null;
             if (interactable != null) interactable.enabled = false; // drops the grab: the ride moves the user away
-            Sounds.Play(Sounds.Click, 0.8f);
             Pulled?.Invoke();
+            if (locked) Feedback.Play(Cue.LeverFire, at: GripPosition); // else the pull was refused, which has its own cue
         }
 
         /// <summary>Unlock: the handle goes back to OFF (at once if <paramref name="immediate"/>, e.g. while hidden).</summary>
         public void ResetLever(bool immediate = false)
         {
             locked = false;
-            hand = null;
+            LetGo();
             if (interactable != null) interactable.enabled = true;
             if (immediate) { angle = OffAngle; Apply(); }
         }
@@ -133,7 +155,7 @@ namespace VirtualMuseum.App
         public void Refuse(string why)
         {
             ResetLever();
-            Sounds.Play(Sounds.Error, 0.6f);
+            Feedback.Play(Cue.Refuse);
             message.text = UiKit.Wrap(why, 30, 4);
             messageUntil = Time.time + 5f;
         }

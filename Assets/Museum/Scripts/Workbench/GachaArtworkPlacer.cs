@@ -15,7 +15,9 @@ namespace VirtualMuseum.App
     ///  - any room of the plan, the room then gets selected so the new artwork shows in 3D
     ///  - it faces the room's wall plan by default (where the visitor arrives, <see cref="MuseumStation"/>); turning the
     ///    wrist from there rotates it by 15° steps; within 0.5 m of a wall it snaps to the wall, facing into the room
-    ///  - closer than 0.8 m to another artwork = red, release keeps the capsule in the hand's world
+    ///    (a painting then hangs on it; elsewhere it gets an easel)
+    ///  - too close to another artwork, a door or the wall plan (<see cref="ArtworkPlacement"/>) = red, release keeps the
+    ///    capsule in the hand's world
     /// </summary>
     [RequireComponent(typeof(XRGrabInteractable))]
     public sealed class GachaArtworkPlacer : MonoBehaviour
@@ -40,6 +42,9 @@ namespace VirtualMuseum.App
         Vector3 local;
         float localYaw;
         string reason;
+        bool onWall;
+        readonly DragCues cues = new();
+        float nextKnock;
         float grabTwist; // wrist twist when grabbed: the artwork turns by the twist since then
 
         public ArtworkDefinition Definition => definition;
@@ -99,12 +104,12 @@ namespace VirtualMuseum.App
             visual.localPosition = -visualBounds.center * scale;
         }
 
-        /// <summary>Bounds of the renderers under <paramref name="root"/>, in its own space.</summary>
+        /// <summary>Bounds of the visible renderers under <paramref name="root"/>, in its own space.</summary>
         static Bounds LocalBounds(Transform root)
         {
             var bounds = new Bounds();
             bool any = false;
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
             {
                 var b = r.bounds;
                 for (int i = 0; i < 8; i++)
@@ -128,6 +133,18 @@ namespace VirtualMuseum.App
         {
             if (maquette == null) maquette = FindAnyObjectByType<Maquette>();
             grabTwist = maquette != null ? maquette.HandTwist(transform.rotation) : 0f;
+            cues.Reset();
+            Feedback.Hand = args.interactorObject.handedness;
+            Feedback.Play(Opened ? Cue.Grab : Cue.CapsulePop); // the first grab opens the capsule (GachaDispenser)
+        }
+
+        /// <summary>Let go in the air: it knocks on whatever it falls on.</summary>
+        void OnCollisionEnter(Collision collision)
+        {
+            float speed = collision.relativeVelocity.magnitude;
+            if (speed < 0.3f || Time.time < nextKnock) return;
+            nextKnock = Time.time + 0.08f;
+            Feedback.PlayAt(Cue.CapsuleLand, transform.position, Mathf.Clamp01(speed / 4f));
         }
 
         void OnDisable()
@@ -141,7 +158,19 @@ namespace VirtualMuseum.App
         {
             MatchPlanScale();
             if (definition == null || !grab.isSelected) { HideGhost(); return; }
-            if (!Preview()) HideGhost();
+            bool aiming = Preview();
+            if (!aiming) HideGhost();
+            Feel(aiming);
+        }
+
+        /// <summary>The hand feels what changed in the preview: room, wall, rotation step, refused (<see cref="DragCues"/>).</summary>
+        void Feel(bool aiming)
+        {
+            bool inRoom = aiming && targetRoom != null;
+            bool toBin = aiming && !inRoom && ArtworkBin.Active != null;
+            var cue = cues.Next(aiming && !toBin && reason != null, inRoom ? targetRoom.id : toBin ? "bin" : null,
+                                inRoom && onWall, inRoom ? localYaw : 0f);
+            if (cue.HasValue) Feedback.Play(cue.Value, grab.firstInteractorSelecting.handedness);
         }
 
         /// <summary>Compute where the artwork would land and show the ghost. False when the capsule is not near the plan.</summary>
@@ -176,31 +205,24 @@ namespace VirtualMuseum.App
             maquette.SetDropTarget(roomId); // the room it goes to shows in 3D
             local = MuseumSpatial.ToRoom(targetRoom, point);
             local.y = ArtworkHeight;
-            if (!MuseumGeometry.SnapToWall(targetRoom.width, targetRoom.length, ref local, out localYaw))
-                localYaw = MuseumGeometry.SnapAngle(MuseumStation.FacePlanYaw(targetRoom, museum, local)
-                                                    + Mathf.DeltaAngle(grabTwist, maquette.HandTwist(transform.rotation)));
-
-            foreach (var other in museum.artworks)
-            {
-                if (other.roomId != targetRoom.id) continue;
-                var d = other.localPosition - local;
-                d.y = 0f;
-                if (d.magnitude < ArtworkHandle.ArtworkMargin) { reason = "Trop proche d'une autre œuvre (0,8 m min.)"; break; }
-            }
-            bool reserved = MuseumStation.IsReserved(targetRoom, museum, local);
-            if (reason == null && reserved) reason = MuseumStation.ReservedReason;
-            if (reason == null && MuseumStation.InFrontOfDoor(targetRoom, museum, local)) reason = MuseumStation.DoorReason;
-            maquette.ShowReservedZone(reserved ? targetRoom.id : null); // the no-go area shows only while aimed at
+            float freeYaw = MuseumGeometry.SnapAngle(MuseumStation.FacePlanYaw(targetRoom, museum, local)
+                                                     + Mathf.DeltaAngle(grabTwist, maquette.HandTwist(transform.rotation)));
+            var frame = FramedArtwork.SizeOf(backend.Catalog, definition.id);
+            var spot = ArtworkPlacement.Find(targetRoom, museum, local, freeYaw, frame, id => FramedArtwork.SizeOf(backend.Catalog, id));
+            (local, localYaw, reason, onWall) = (spot.local, spot.yaw, spot.reason, spot.onWall);
+            maquette.ShowReservedZone(spot.reserved ? targetRoom.id : null); // the no-go area shows only while aimed at
 
             var center = MuseumSpatial.ToMuseum(targetRoom, new Vector3(local.x, 0f, local.z));
+            string mount = frame.y <= 0f ? "" : spot.onWall ? " (au mur)" : " (sur chevalet)";
             ShowGhost(center, MuseumGeometry.Yaw(targetRoom.rotation) + localYaw, reason == null,
-                      reason ?? $"{definition.title} → {targetRoom.name}", p);
+                      reason ?? $"{definition.title} → {targetRoom.name}{mount}", p,
+                      frame.x > 0f ? frame.x : GhostSize, spot.onWall && frame.y > 0f ? 0.15f : frame.y > 0f ? GhostSize : Mathf.Max(GhostSize, frame.x));
             return true;
         }
 
-        void ShowGhost(Vector3 center, float yaw, bool valid, string text, Vector3 hand)
+        void ShowGhost(Vector3 center, float yaw, bool valid, string text, Vector3 hand, float width = GhostSize, float depth = GhostSize)
         {
-            maquette.Ghost.Show(center, yaw, GhostSize, GhostSize, valid, text, hand);
+            maquette.Ghost.Show(center, yaw, width, depth, valid, text, hand);
             ghostShown = true;
         }
 
@@ -216,6 +238,7 @@ namespace VirtualMuseum.App
         void OnReleased(SelectExitEventArgs args)
         {
             if (definition == null) return;
+            Feedback.Hand = args.interactorObject.handedness;
             bool aimed = !args.isCanceled && Preview();
             HideGhost();
             if (aimed && targetRoom == null && ArtworkBin.Active != null)
@@ -226,6 +249,7 @@ namespace VirtualMuseum.App
                     definition = null;
                     Destroy(gameObject);
                 }
+                else if (bin != null) Feedback.Play(Cue.Store, at: bin.transform.position);
                 return;
             }
             if (aimed && (targetRoom == null || reason != null))
@@ -241,6 +265,7 @@ namespace VirtualMuseum.App
                     definition = null;
                     Destroy(gameObject);
                 }
+                else if (!args.isCanceled) Feedback.Play(Cue.Drop);
                 return;
             }
 
@@ -256,6 +281,7 @@ namespace VirtualMuseum.App
             }
             if (bin != null) bin.Remove(binEntryId);
 
+            Feedback.Play(Cue.Place);
             maquette.SelectRoom(targetRoom.id); // show the room in 3D so the new artwork is visible and editable
             maquette.Toast($"« {definition.title} » placée dans « {targetRoom.name} »");
             definition = null;

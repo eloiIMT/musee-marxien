@@ -13,6 +13,7 @@ namespace VirtualMuseum.App
     ///    to the grip and activate to the trigger, so the two are swapped at start. Pressing the trigger on a handle
     ///    both clicks and starts the drag; the grip does nothing.
     /// A tool can temporarily <see cref="Capture"/> all presses.
+    /// Also prepares the hands' feedback: XRI's own haptics off, <see cref="HandFeedback"/> on, sounds rendered.
     /// </summary>
     public class TriggerRouter : MonoBehaviour
     {
@@ -40,7 +41,15 @@ namespace VirtualMuseum.App
             right.canceled += _ => Release(InteractorHandedness.Right);
         }
 
-        void Start() => RemapSelectToTrigger();
+        void Start()
+        {
+            Feedback.Warm();
+            RemapSelectToTrigger();
+            // The rig's prefabs buzz 0.1 s for every object entering the ray's cone and every grab: it would cover ours.
+            foreach (var generic in FindObjectsByType<UnityEngine.XR.Interaction.Toolkit.Feedback.SimpleHapticFeedback>(
+                         FindObjectsInactive.Include, FindObjectsSortMode.None))
+                generic.enabled = false;
+        }
 
         void OnEnable() { left.Enable(); right.Enable(); }
         void OnDisable() { left.Disable(); right.Disable(); }
@@ -56,6 +65,7 @@ namespace VirtualMuseum.App
             {
                 if (i.handedness == InteractorHandedness.None || !remapped.Add(i)) continue;
                 if (i.GetComponent<PushHeldAway>() == null) i.gameObject.AddComponent<PushHeldAway>();
+                if (i.GetComponent<HandFeedback>() == null) i.gameObject.AddComponent<HandFeedback>();
                 var select = i.selectInput;
                 i.selectInput = i.activateInput;
                 i.activateInput = select;
@@ -65,6 +75,7 @@ namespace VirtualMuseum.App
         /// <summary>Public so tests / desktop debug can simulate a click.</summary>
         public void Press(InteractorHandedness hand)
         {
+            Feedback.Hand = hand;
             if (Capture != null && Capture(hand)) return;
             var target = Clickable.HoveredBy(hand, out var interactor);
             if (target != null)

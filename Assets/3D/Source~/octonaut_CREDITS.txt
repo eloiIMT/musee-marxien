@@ -1,0 +1,4 @@
+octonaut.blend, octonaut-texture.png: octopus and scene by Eloi Garnier (school project "Octonaut")
+Guns: "Raygun" by Gabriel Valdivia, CC-BY, via Poly Pizza (https://poly.pizza)
+Planet texture: "Asteroid or Planetary Rock Ground Texture" by TextureCan (https://www.texturecan.com)
+Converted to Octonaut.fbx and OctonautAtlas.png by build_octonaut.py (guns decimated and recoloured through the atlas)

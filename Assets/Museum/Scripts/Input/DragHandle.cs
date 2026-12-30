@@ -8,7 +8,7 @@ namespace VirtualMuseum.App
     /// <summary>
     /// Base for gizmo handles grabbed with the index TRIGGER (near or far, via the Near-Far interactor).
     /// The handle itself never moves: subclasses read the hand pose each frame, show a preview,
-    /// and call the API once, on release.
+    /// and call the API once, on release. What the hand feels meanwhile goes through <see cref="Feel"/>.
     /// </summary>
     public abstract class DragHandle : MonoBehaviour
     {
@@ -21,6 +21,8 @@ namespace VirtualMuseum.App
         /// <summary>Origin of the drawn XRI ray of the grabbing hand (falls back to the hand itself).</summary>
         protected Transform RayTransform => rayOrigin != null ? rayOrigin : Hand;
 
+        readonly DragCues cues = new();
+        UnityEngine.XR.Interaction.Toolkit.Interactors.InteractorHandedness handedness;
         XRSimpleInteractable interactable;
         Renderer rend;
         Color baseColor;
@@ -52,13 +54,17 @@ namespace VirtualMuseum.App
                 Hand = a.interactorObject.transform;
                 // Cast from the same origin as the drawn XRI ray, so the object stays under its visible end.
                 rayOrigin = a.interactorObject is ICurveInteractionDataProvider curve ? curve.curveOrigin : null;
+                Feedback.Hand = handedness = a.interactorObject.handedness;
+                cues.Reset();
                 BeginDrag();
+                Feedback.Play(Cue.Grab); // unless the press already said more (room selected, refused)
                 Refresh();
             });
             interactable.selectExited.AddListener(a =>
             {
                 if (Hand == null) return;
                 Hand = null;
+                Feedback.Hand = handedness;
                 if (a.isCanceled) CancelDrag(); else EndDrag();
                 Refresh();
             });
@@ -69,6 +75,12 @@ namespace VirtualMuseum.App
         protected virtual void Update()
         {
             if (Hand != null) Drag(Hand.position, Hand.rotation);
+        }
+
+        /// <summary>Call in Drag with the state of the preview: the hand feels what changed (<see cref="DragCues"/>).</summary>
+        protected void Feel(bool refused, string target = null, bool attached = false, float yaw = 0f, Vector3 cell = default, float pitch = 1f)
+        {
+            if (cues.Next(refused, target, attached, yaw, cell) is { } cue) Feedback.Play(cue, handedness, pitch: pitch);
         }
 
         Vector3 lastPointer;

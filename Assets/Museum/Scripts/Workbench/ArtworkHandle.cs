@@ -8,7 +8,8 @@ namespace VirtualMuseum.App
     /// refused, blue when going to the bin); an outline stays where it was. The model goes back on refusal / cancel.
     ///  - only in the SELECTED room (the one shown in 3D)
     ///  - turning the wrist like a knob rotates it by 15°; within 0.5 m of a wall it snaps to the wall, facing into the room
-    ///  - closer than 0.8 m to another artwork = red, release puts it back
+    ///    (a painting then hangs on it, and gets its easel back away from the walls)
+    ///  - too close to another artwork, a door or the wall plan (<see cref="ArtworkPlacement"/>) = red, release puts it back
     ///  - released over another room = <see cref="MuseumApi.TransferArtwork"/>
     ///  - released while the ray points at the blue bin, or on the plan outside every room = leaves the museum for the
     ///    reserve (<see cref="ArtworkBin"/>)
@@ -16,7 +17,6 @@ namespace VirtualMuseum.App
     public class ArtworkHandle : DragHandle
     {
         const float GhostSize = 0.6f;
-        public const float ArtworkMargin = 0.8f;
 
         public string ArtworkId { get; set; }
 
@@ -34,6 +34,7 @@ namespace VirtualMuseum.App
         Quaternion startRotation;
         Room startRoom;
         Renderer[] renderers;
+        FramedArtwork framed; // null when it is not a framed painting
 
         protected override void BeginDrag()
         {
@@ -53,6 +54,7 @@ namespace VirtualMuseum.App
             startPosition = transform.localPosition;
             startRotation = transform.localRotation;
             renderers = GetComponentsInChildren<Renderer>(true);
+            framed = GetComponent<FramedArtwork>();
             // Where it was: neutral outline, until released.
             var origin = MuseumSpatial.ToMuseum(startRoom, new Vector3(art.localPosition.x, 0f, art.localPosition.z));
             Maquette.Held.Show(origin, MuseumGeometry.Yaw(startRoom.rotation) + MuseumGeometry.Yaw(art.localRotation),
@@ -73,6 +75,7 @@ namespace VirtualMuseum.App
                 Maquette.SetDropTarget(null);
                 Maquette.Ghost.Hide();
                 Maquette.ShowReservedZone(null);
+                Feel(false, "bin");
                 SetModelVisible(false); // it is going into the bin, not onto the plan
                 return;
             }
@@ -96,29 +99,25 @@ namespace VirtualMuseum.App
                     bin.ShowHint(text);
                 }
                 else reason = text = "Relâchez dans une salle";
+                Feel(!toBin, toBin ? "bin" : null);
+                Mount(false, art.localPosition.y);
                 MoveModel(p + Vector3.up * art.localPosition.y, yaw, toBin ? Maquette.HeldColor : RefusedColor);
                 Maquette.Ghost.Show(p, 0f, GhostSize, GhostSize, toBin, text, colorOverride: toBin ? Maquette.HeldColor : null, outline: false);
                 return;
             }
 
             local = MuseumSpatial.ToRoom(targetRoom, p);
-            local.y = art.localPosition.y; // keep its height above the floor
-            if (!MuseumGeometry.SnapToWall(targetRoom.width, targetRoom.length, ref local, out localYaw))
-                localYaw = MuseumGeometry.SnapAngle(HandYaw(handRotation) + yawOffset);
-
-            foreach (var other in museum.artworks)
-            {
-                if (other.id == art.id || other.roomId != targetRoom.id) continue;
-                var d = other.localPosition - local;
-                d.y = 0f;
-                if (d.magnitude < ArtworkMargin) { reason = "Trop proche d'une autre œuvre (0,8 m min.)"; break; }
-            }
-            bool reserved = MuseumStation.IsReserved(targetRoom, museum, local, art.id);
-            if (reason == null && reserved) reason = MuseumStation.ReservedReason;
-            if (reason == null && MuseumStation.InFrontOfDoor(targetRoom, museum, local)) reason = MuseumStation.DoorReason;
-            Maquette.ShowReservedZone(reserved ? targetRoom.id : null); // the no-go area shows only while aimed at
+            local.y = art.localPosition.y; // keep its height above the floor (a painting gets the one of its place)
+            var catalog = Maquette.Api.Catalog;
+            var spot = ArtworkPlacement.Find(targetRoom, museum, local, MuseumGeometry.SnapAngle(HandYaw(handRotation) + yawOffset),
+                                             FramedArtwork.SizeOf(catalog, art.definitionId), id => FramedArtwork.SizeOf(catalog, id), art.id);
+            (local, localYaw, reason) = (spot.local, spot.yaw, spot.reason);
+            Mount(spot.onWall, local.y);
+            Maquette.ShowReservedZone(spot.reserved ? targetRoom.id : null); // the no-go area shows only while aimed at
             valid = reason == null;
-            string label = reason ?? (targetRoom.id != art.roomId ? $"→ {targetRoom.name}" : art.title);
+            Feel(!valid, targetRoom.id, spot.onWall, localYaw);
+            string label = reason ?? (targetRoom.id != art.roomId ? $"→ {targetRoom.name}" : art.title)
+                                     + (framed == null ? "" : spot.onWall ? " (au mur)" : " (sur chevalet)");
             float landYaw = MuseumGeometry.Yaw(targetRoom.rotation) + localYaw;
             MoveModel(MuseumSpatial.ToMuseum(targetRoom, local), landYaw, valid ? null : RefusedColor);
             var center = MuseumSpatial.ToMuseum(targetRoom, new Vector3(local.x, 0f, local.z));
@@ -134,6 +133,14 @@ namespace VirtualMuseum.App
                 if (r != null) { if (tint.HasValue) Tint.Set(r, tint.Value); else Tint.Clear(r); }
         }
 
+        /// <summary>A painting shows at once how it would land: on the wall or on its easel.</summary>
+        void Mount(bool onWall, float height)
+        {
+            if (framed == null) return;
+            var view = Maquette.View.GetRoomView(art.roomId);
+            framed.Mount(onWall, height, view != null ? view.WallThickness : 0f);
+        }
+
         void SetModelVisible(bool visible)
         {
             foreach (var r in renderers) if (r != null) r.enabled = visible;
@@ -145,6 +152,9 @@ namespace VirtualMuseum.App
             if (renderers == null) return;
             SetModelVisible(true);
             transform.SetLocalPositionAndRotation(startPosition, startRotation);
+            if (startRoom != null)
+                Mount(ArtworkPlacement.IsHung(startRoom.width, startRoom.length, art.localPosition, MuseumGeometry.Yaw(art.localRotation)),
+                      art.localPosition.y);
             var view = Maquette.View.GetRoomView(art?.roomId);
             if (view != null) view.SetArtworkWarnings(null);
             else foreach (var r in renderers) Tint.Clear(r);
@@ -164,6 +174,7 @@ namespace VirtualMuseum.App
             if (targetRoom == null || !valid) { Maquette.Toast((reason ?? "Placement refusé") + " : œuvre remise en place", true); return; }
             var api = Maquette.Api;
             var rotation = Quaternion.Euler(0f, localYaw, 0f);
+            Feedback.Play(Cue.Place);
             if (targetRoom.id != art.roomId)
             {
                 api.TransferArtwork(art.id, targetRoom.id, false);

@@ -24,11 +24,11 @@ namespace VirtualMuseum.App
         [Tooltip("How far in front of the knob centre (toward the user) the signs are.")]
         [SerializeField] float planeForward = 0.07f; // clear of the machine's window, right of the knob
         [Tooltip("Pointing arrows: angles around the knob, 0 = right, 90 = above.")]
-        [SerializeField] float[] angles = { 40f, 140f, 230f }; // lower right is the instructions sign
+        [SerializeField] float[] angles = { 40f, 140f, 230f }; // right is the display window with the instructions
         [SerializeField] float tipDistance = 0.18f;
         [SerializeField] float ringInnerRadius = 0.125f;
         [SerializeField] float ringOuterRadius = 0.155f;
-        [Tooltip("Where the curved arrow starts (its gap faces the instructions sign), it then runs clockwise.")]
+        [Tooltip("Where the curved arrow starts (its gap faces the instructions, right of the knob), it then runs clockwise.")]
         [SerializeField] float ringStartAngle = -80f;
         [SerializeField] float ringSweep = 255f;
 
@@ -149,9 +149,9 @@ namespace VirtualMuseum.App
             float ringAngle = swing <= ringSwing ? swing : ringSwing * (1f - (swing - ringSwing) / (ringSwing * 0.6f));
             ring.localRotation = Quaternion.AngleAxis(ringAngle, Vector3.forward);
 
-            float pulse = 0.5f + 0.5f * Mathf.Sin(t * pulseSpeed);
-            tubeBlock.SetFloat(IntensityId, Mathf.Lerp(0.9f, 1.1f, pulse));
-            glowBlock.SetFloat(IntensityId, Mathf.Lerp(0.7f, 1.3f, pulse));
+            var (tubeLevel, glowLevel) = NeonSign.Pulse(t, pulseSpeed);
+            tubeBlock.SetFloat(IntensityId, tubeLevel);
+            glowBlock.SetFloat(IntensityId, glowLevel);
             foreach (var r in renderers) r.SetPropertyBlock(r.sharedMaterial == tubeMaterial ? tubeBlock : glowBlock);
         }
 

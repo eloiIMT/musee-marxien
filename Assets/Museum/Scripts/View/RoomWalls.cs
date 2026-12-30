@@ -13,6 +13,8 @@ namespace VirtualMuseum.App
     public class RoomWalls : MonoBehaviour
     {
         const float RailHeight = 0.92f, MaxRailRatio = 0.32f; // low rooms get a lower wainscot
+        /// <summary>Top of the wainscot in a room of this height.</summary>
+        public static float RailTop(float roomHeight) => Mathf.Min(RailHeight, MaxRailRatio * roomHeight);
         const float BoardInset = 0.008f;                      // face of the wainscot, from the wall
         const float BaseHeight = 0.15f;
 
@@ -66,7 +68,7 @@ namespace VirtualMuseum.App
             if (size == builtSize) return;
             builtSize = size;
             float a = width / 2f, b = length / 2f;
-            float rail = Mathf.Min(RailHeight, MaxRailRatio * height), top = height - RoomCeiling.CorniceHeight;
+            float rail = RailTop(height), top = height - RoomCeiling.CorniceHeight;
 
             var wall = new MeshData();
             Mouldings.Ring(wall, Matrix4x4.identity, a, b, new Vector3[]

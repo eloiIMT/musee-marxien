@@ -1,0 +1,7 @@
+picture_frame.glb: "Picture frame" by hako (https://sketchfab.com/hako25AI), CC-BY-NC-4.0 (non-commercial use only)
+https://sketchfab.com/3d-models/picture-frame-af199ff482b24def9e8216d318c39a79
+Its painting was removed; converted to Assets/Museum/Artworks/Frames/PictureFrameBeaded.fbx by build_frames.py
+
+picture_frame2.glb: "Picture Frame" by Olivia Bultinck (https://sketchfab.com/olivia.bultinck), CC-BY-4.0
+https://sketchfab.com/3d-models/picture-frame-1806fe6b8d96461887f21ec3cb9c4878
+Converted to Assets/Museum/Artworks/Frames/PictureFrameGold.fbx by build_frames.py

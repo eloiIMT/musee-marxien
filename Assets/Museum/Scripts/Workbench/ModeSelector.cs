@@ -153,6 +153,7 @@ namespace VirtualMuseum.App
                 int n = Names.Length;
                 int next = ((int)maquette.Mode + (x > 0 ? 1 : -1) + n) % n;
                 maquette.SetMode((EditMode)next);
+                Feedback.Play(Cue.Mode, UnityEngine.XR.Interaction.Toolkit.Interactors.InteractorHandedness.Right, pitch: ModePitch[next]);
             }
             else if (Mathf.Abs(x) < Release) armed = true;
 
@@ -171,6 +172,9 @@ namespace VirtualMuseum.App
             }
             hint.text = Hints[mode];
         }
+
+        // Three notes of the palette's scale (A, B, D), one per mode: the mode is recognised without looking.
+        static readonly float[] ModePitch = { 1f, 1.122f, 1.335f };
 
         static float PillTarget(EditMode mode) => ((int)mode - 1) * SegW;
 

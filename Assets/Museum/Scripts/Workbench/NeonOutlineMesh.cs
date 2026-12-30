@@ -4,50 +4,85 @@ using UnityEngine;
 namespace VirtualMuseum.App
 {
     /// <summary>
-    /// Neon sign meshes: a round tube that follows the closed outline of a flat shape, like bent neon glass.
-    /// Shapes are drawn in the XY plane, as seen from +Z (x right, y up); the tube is swept around that outline.
+    /// Neon sign meshes: a round tube that follows the closed outline of a flat shape, or the strokes of letters, like bent neon glass.
+    /// Shapes are drawn in the XY plane, as seen from +Z (x right, y up); the tube is swept along the line.
     /// </summary>
     public static class NeonOutlineMesh
     {
         const int Sides = 10;
         const int CornerSteps = 5;
+        const int CapSteps = 3;
 
         /// <summary>Tube of radius <paramref name="tubeRadius"/> around the closed <paramref name="outline"/>, corners rounded.</summary>
         public static Mesh Build(IReadOnlyList<Vector2> outline, float tubeRadius, float cornerRadius, string name)
         {
-            var path = RoundCorners(outline, cornerRadius);
-            path.Add(path[0]); // closed: repeat the first ring
-            int rows = path.Count, ring = Sides + 1;
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var triangles = new List<int>();
+            Sweep(RoundCorners(outline, cornerRadius, closed: true), true, tubeRadius, vertices, normals, triangles);
+            return ToMesh(vertices, normals, triangles, name);
+        }
 
-            var vertices = new List<Vector3>(rows * ring);
-            var normals = new List<Vector3>(rows * ring);
-            for (int i = 0; i < rows; i++)
+        /// <summary>
+        /// Tubes along <paramref name="strokes"/> (see <see cref="NeonLetters"/>), all in one mesh: open lines with
+        /// round ends, or loops when the last point is the first one again.
+        /// </summary>
+        public static Mesh BuildStrokes(IEnumerable<IReadOnlyList<Vector2>> strokes, float tubeRadius, float cornerRadius, string name)
+        {
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var triangles = new List<int>();
+            foreach (var stroke in strokes)
             {
-                var prev = path[(i - 1 + path.Count - 1) % (path.Count - 1)];
-                var next = path[(i + 1) % (path.Count - 1)];
+                bool closed = stroke.Count > 3 && stroke[0] == stroke[^1];
+                var points = new List<Vector2>(stroke);
+                if (closed) points.RemoveAt(points.Count - 1);
+                Sweep(RoundCorners(points, cornerRadius, closed), closed, tubeRadius, vertices, normals, triangles);
+            }
+            return ToMesh(vertices, normals, triangles, name);
+        }
+
+        static void Sweep(List<Vector2> path, bool closed, float radius, List<Vector3> vertices, List<Vector3> normals, List<int> triangles)
+        {
+            int start = vertices.Count, rows = 0, ring = Sides + 1, count = path.Count;
+
+            // lean: how much the ring tips toward the end of the tube (round ends), -90 = pole at the start, 90 = at the end.
+            void AddRing(int i, float leanDeg)
+            {
+                var prev = path[closed ? (i - 1 + count) % count : Mathf.Max(i - 1, 0)];
+                var next = path[closed ? (i + 1) % count : Mathf.Min(i + 1, count - 1)];
                 var tangent = (next - prev).normalized;
                 var side = new Vector3(tangent.y, -tangent.x, 0f); // in the plane, across the tube
+                float around = Mathf.Cos(leanDeg * Mathf.Deg2Rad), along = Mathf.Sin(leanDeg * Mathf.Deg2Rad);
                 for (int s = 0; s <= Sides; s++)
                 {
                     float a = s / (float)Sides * Mathf.PI * 2f;
-                    var n = side * Mathf.Cos(a) + Vector3.forward * Mathf.Sin(a);
-                    vertices.Add((Vector3)path[i] + n * tubeRadius);
+                    var n = (side * Mathf.Cos(a) + Vector3.forward * Mathf.Sin(a)) * around + (Vector3)tangent * along;
+                    vertices.Add((Vector3)path[i] + n * radius);
                     normals.Add(n);
                 }
+                rows++;
             }
 
-            var triangles = new List<int>((rows - 1) * Sides * 6);
+            if (!closed) for (int k = 0; k < CapSteps; k++) AddRing(0, -90f + 90f * k / CapSteps);
+            for (int i = 0; i < count; i++) AddRing(i, 0f);
+            if (closed) AddRing(0, 0f); // repeat the first ring
+            else for (int k = 1; k <= CapSteps; k++) AddRing(count - 1, 90f * k / CapSteps);
+
             for (int i = 0; i < rows - 1; i++)
             {
                 for (int s = 0; s < Sides; s++)
                 {
-                    int a = i * ring + s, b = a + 1, c = a + ring, d = c + 1;
+                    int a = start + i * ring + s, b = a + 1, c = a + ring, d = c + 1;
                     triangles.Add(a); triangles.Add(c); triangles.Add(b);
                     triangles.Add(b); triangles.Add(c); triangles.Add(d);
                 }
             }
-            GachaCapsuleMesh.FixWinding(0, rows, ring, vertices, normals, triangles);
+            GachaCapsuleMesh.FixWinding(start, rows, ring, vertices, normals, triangles);
+        }
 
+        static Mesh ToMesh(List<Vector3> vertices, List<Vector3> normals, List<int> triangles, string name)
+        {
             var mesh = new Mesh { name = name };
             mesh.SetVertices(vertices);
             mesh.SetNormals(normals);
@@ -91,12 +126,17 @@ namespace VirtualMuseum.App
             new(radius * Mathf.Cos(deg * Mathf.Deg2Rad), radius * Mathf.Sin(deg * Mathf.Deg2Rad));
 
         /// <summary>Replace every corner by a short curve (quadratic Bézier), as neon glass is bent, not folded.</summary>
-        static List<Vector2> RoundCorners(IReadOnlyList<Vector2> outline, float radius)
+        static List<Vector2> RoundCorners(IReadOnlyList<Vector2> outline, float radius, bool closed)
         {
             var path = new List<Vector2>();
             int n = outline.Count;
             for (int i = 0; i < n; i++)
             {
+                if (!closed && (i == 0 || i == n - 1))
+                {
+                    path.Add(outline[i]); // ends of an open line
+                    continue;
+                }
                 var prev = outline[(i - 1 + n) % n];
                 var p = outline[i];
                 var next = outline[(i + 1) % n];

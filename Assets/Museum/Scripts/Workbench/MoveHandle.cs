@@ -45,6 +45,7 @@ namespace VirtualMuseum.App
                 reason = "Trop proche d'une autre salle (1 m min.)";
             valid = reason == null;
             Maquette.Ghost.Show(target, yaw, room.width, room.length, valid, reason ?? $"{room.name} · {yaw:0}°");
+            Feel(!valid, yaw: yaw, cell: target);
         }
 
         protected override void EndDrag()
@@ -55,6 +56,7 @@ namespace VirtualMuseum.App
             bool moved = (target - room.position).sqrMagnitude > 1e-4f || Mathf.Abs(Mathf.DeltaAngle(yaw, MuseumGeometry.Yaw(room.rotation))) > 0.1f;
             if (!moved) return;
             Maquette.Api.SetRoomTransform(room.id, target, Quaternion.Euler(0f, yaw, 0f));
+            Feedback.Play(Cue.Place);
             Maquette.Toast($"« {room.name} » déplacée");
         }
     }

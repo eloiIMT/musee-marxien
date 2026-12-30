@@ -150,6 +150,7 @@ namespace VirtualMuseum.App
             void CharKey(string ch, float centreUnits, float y)
             {
                 var b = Key(ch, centreUnits, y, 1, SmallColor);
+                b.PressCue = Cue.Key;
                 b.Clicked += () => Type(ch);
                 charKeys.Add((b, ch));
             }
@@ -165,8 +166,11 @@ namespace VirtualMuseum.App
             shiftKey.Clicked += () => { shift = !shift; RefreshKeyboard(); };
             CharKey("à", 2.5f, y);
             CharKey("ç", 3.5f, y);
-            Key("Espace", 6f, y, 4, SmallColor).Clicked += () => Type(" ");
-            Key("Effacer", 9f, y, 2, SmallColor).Clicked += Backspace;
+            var space = Key("Espace", 6f, y, 4, SmallColor);
+            var erase = Key("Effacer", 9f, y, 2, SmallColor);
+            space.Clicked += () => Type(" ");
+            erase.Clicked += Backspace;
+            shiftKey.PressCue = space.PressCue = erase.PressCue = Cue.Key;
 
             y -= rowStep + 0.01f;
             Key("Annuler", 5.5f, y, 3, SmallColor).Clicked += () => { renaming = false; dirty = true; };
@@ -329,7 +333,7 @@ namespace VirtualMuseum.App
             down.Interactable = index < tour.artworkIds.Count - 1;
             down.Clicked += () => Edit(() => Api.ReorderTourArtwork(id, index, index + 1));
             var remove = RowButton("×", x1 - 0.028f, y, DeleteColor);
-            remove.Clicked += () => Edit(() => Api.RemoveTourArtwork(id, index), $"« {title} » retirée du parcours.");
+            remove.Clicked += () => Edit(() => Api.RemoveTourArtwork(id, index), $"« {title} » retirée du parcours.", Cue.Unlink);
         }
 
         void AddRow(VisitorTour tour, ArtworkInstance a, Museum data, float x0, float x1, float y)
@@ -341,7 +345,7 @@ namespace VirtualMuseum.App
             UiKit.Text(dynamicRoot, UiKit.Wrap(sub, 50, 1), new Vector3(x0 + 0.012f, y - 0.006f, -0.004f), 0.016f, UiKit.MutedText);
             var id = tour.id;
             var add = RowButton("+", x1 - 0.028f, y, NewColor);
-            add.Clicked += () => Edit(() => Api.AddTourArtwork(id, a.id), $"« {a.title} » ajoutée (étape {tour.artworkIds.Count + 1}).");
+            add.Clicked += () => Edit(() => Api.AddTourArtwork(id, a.id), $"« {a.title} » ajoutée (étape {tour.artworkIds.Count + 1}).", Cue.Link);
         }
 
         UiButton RowButton(string label, float x, float y, Color? color = null) =>
@@ -383,6 +387,7 @@ namespace VirtualMuseum.App
             tab = Tab.Add;
             listPage = 0;
             tourPage = int.MaxValue; // clamped to the last page, where the new tour is
+            Feedback.Play(Cue.Create);
             Status($"« {t.name} » créé : ajoutez des œuvres.", UiKit.Ok);
             dirty = true;
         }
@@ -392,6 +397,7 @@ namespace VirtualMuseum.App
             if (selectedTourId == null) return;
             if (Api.Session.tourId == selectedTourId) { Status("Ce parcours est déjà proposé aux visiteurs.", UiKit.MutedText); return; }
             Api.StartTour(selectedTourId);
+            Feedback.Play(Cue.Success);
             Status("Parcours proposé aux visiteurs.", UiKit.Ok);
         }
 
@@ -401,12 +407,14 @@ namespace VirtualMuseum.App
             if (confirmDeleteUntil <= 0)
             {
                 confirmDeleteUntil = Time.time + 3f;
+                Feedback.Play(Cue.Warn);
                 dirty = true;
                 return;
             }
             confirmDeleteUntil = 0;
             var name = Name(Api.GetTour(selectedTourId));
             Api.DeleteTour(selectedTourId);
+            Feedback.Play(Cue.Delete);
             selectedTourId = null;
             Status($"« {name} » supprimé.", UiKit.MutedText);
         }
@@ -428,7 +436,7 @@ namespace VirtualMuseum.App
         {
             if (draft.Length >= MaxNameLength)
             {
-                Sounds.Play(Sounds.Error, 0.5f);
+                Feedback.Play(Cue.Refuse);
                 Status($"{MaxNameLength} caractères maximum.", UiKit.Error);
                 return;
             }
@@ -457,7 +465,7 @@ namespace VirtualMuseum.App
             var name = draft.Trim();
             if (name.Length == 0)
             {
-                Sounds.Play(Sounds.Error, 0.5f);
+                Feedback.Play(Cue.Refuse);
                 Status("Le nom ne peut pas être vide.", UiKit.Error);
                 return;
             }
@@ -465,19 +473,20 @@ namespace VirtualMuseum.App
             var description = Api.GetTour(id).description;
             renaming = false;
             dirty = true;
-            Edit(() => Api.EditTour(id, name, description), $"Parcours renommé « {name} ».");
+            Edit(() => Api.EditTour(id, name, description), $"Parcours renommé « {name} ».", Cue.Success);
         }
 
-        void Edit(System.Action change, string message = null)
+        void Edit(System.Action change, string message = null, Cue cue = Cue.Press)
         {
             try
             {
                 change();
+                Feedback.Play(cue);
                 if (message != null) Status(message, UiKit.Ok);
             }
             catch (System.ArgumentException e)
             {
-                Sounds.Play(Sounds.Error, 0.5f);
+                Feedback.Play(Cue.Refuse);
                 Status(e.Message, UiKit.Error);
             }
         }

@@ -23,6 +23,8 @@ namespace VirtualMuseum.App
         static readonly List<Clickable> all = new();
 
         public bool IsHovered => hoverStart.Count > 0;
+        /// <summary>Background surface (the empty plan): aiming at it is not felt (<see cref="HandFeedback"/>).</summary>
+        public bool Quiet { get; set; }
         public XRSimpleInteractable Interactable { get; private set; }
 
         void Awake()
@@ -87,7 +89,7 @@ namespace VirtualMuseum.App
         static int closestFrame = -1;
 
         /// <summary>First of the interactor's valid targets (XRI sorts them, closest first), cached per frame.</summary>
-        static IXRInteractable ClosestTarget(IXRInteractor interactor)
+        internal static IXRInteractable ClosestTarget(IXRInteractor interactor)
         {
             if (closestFrame != Time.frameCount) { closestCache.Clear(); closestFrame = Time.frameCount; }
             if (closestCache.TryGetValue(interactor, out var cached)) return cached;

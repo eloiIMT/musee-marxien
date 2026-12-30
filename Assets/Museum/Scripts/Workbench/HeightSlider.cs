@@ -113,6 +113,7 @@ namespace VirtualMuseum.App
             float v = ValueAt(new Ray(ray.position, ray.forward), handPosition);
             dragValue = v;
             Show(v);
+            Feel(false, cell: Vector3.up * v, pitch: PitchFor(v));
             // Outline only: the value is already on the slider.
             Maquette.Ghost.Show(room.position, MuseumGeometry.Yaw(room.rotation), room.width, room.length, true,
                                 null, null, v);
@@ -121,7 +122,7 @@ namespace VirtualMuseum.App
         protected override void EndDrag()
         {
             Maquette.Ghost.Hide();
-            Apply(room, dragValue);
+            if (Apply(room, dragValue)) Feedback.Play(Cue.Place);
         }
 
         void OnTriggerClick(IXRInteractor interactor)
@@ -133,14 +134,20 @@ namespace VirtualMuseum.App
                 ? curve.curveOrigin : interactor.transform;
             float v = ValueAt(new Ray(origin.position, origin.forward), origin.position);
             Show(v);
-            Apply(r, v);
+            if (Apply(r, v)) Feedback.Play(Cue.Press, pitch: PitchFor(v));
         }
 
-        void Apply(Room r, float height)
+        /// <returns>False when nothing changes.</returns>
+        bool Apply(Room r, float height)
         {
-            if (r == null || Mathf.Approximately(height, r.height)) return;
+            if (r == null || Mathf.Approximately(height, r.height)) return false;
             Maquette.Api.ResizeRoom(r.id, r.width, r.length, height);
+            ArtworkPlacement.SettlePaintings(Maquette.Api); // hung paintings stay under the ceiling
+            return true;
         }
+
+        /// <summary>The higher the walls, the higher the ticks (one octave over the track).</summary>
+        static float PitchFor(float metres) => Mathf.Pow(2f, Mathf.InverseLerp(Min, Max, metres) - 0.5f);
 
         /// <summary>Height under the ray on the track (or under the hand, projected, if the ray misses the slider plane).</summary>
         float ValueAt(Ray worldRay, Vector3 fallback)

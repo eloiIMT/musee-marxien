@@ -95,6 +95,7 @@ namespace VirtualMuseum.App
             {
                 var c = board.GetComponent<Clickable>();
                 if (c == null) c = board.gameObject.AddComponent<Clickable>();
+                c.Quiet = true;
                 // Click on the empty plan: deselect, or with nothing selected create a room under the skeleton.
                 var creator = gameObject.AddComponent<RoomCreator>();
                 creator.Init(c);
@@ -102,7 +103,11 @@ namespace VirtualMuseum.App
                 {
                     // Left hand: no click on the empty plan (no room creation, no deselection).
                     if (interactor == null || interactor.handedness != UnityEngine.XR.Interaction.Toolkit.Interactors.InteractorHandedness.Right) return;
-                    if (SelectedRoomId != null) ClearSelection();
+                    if (SelectedRoomId != null)
+                    {
+                        ClearSelection();
+                        Feedback.Play(Cue.Deselect);
+                    }
                     else creator.Click(interactor);
                 };
             }
@@ -220,8 +225,13 @@ namespace VirtualMuseum.App
                     var go = pair.Value;
                     if (go == null || !wiredArtworks.Add(go)) continue;
                     // Catalogue prefabs ship without colliders: add them before the interactable collects colliders.
-                    foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
-                        if (mf.GetComponent<Collider>() == null) mf.gameObject.AddComponent<BoxCollider>();
+                    // A painting gets a single one on its root: its easel comes and goes, and the interactable only
+                    // collects active colliders. Thicker than the frame, which is a thin line seen from above.
+                    if (go.TryGetComponent<FramedArtwork>(out var framed))
+                        go.AddComponent<BoxCollider>().size = new Vector3(framed.Size.x, framed.Size.y, 0.35f);
+                    else
+                        foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+                            if (mf.GetComponent<Collider>() == null) mf.gameObject.AddComponent<BoxCollider>();
                     var handle = go.AddComponent<ArtworkHandle>();
                     handle.ArtworkId = pair.Key;
                     handle.Init(this, Color.white);
@@ -279,7 +289,12 @@ namespace VirtualMuseum.App
         void OnRoomClicked(string id)
         {
             if (Mode == EditMode.Link && SelectedRoomId != null && id != SelectedRoomId) ToggleLink(SelectedRoomId, id);
-            else SelectRoom(id);
+            else
+            {
+                if (id != SelectedRoomId) Feedback.Play(Cue.Select);
+                else if (Mode != EditMode.Move) Feedback.Play(Cue.Press); // in the Move mode, the press grabs the room
+                SelectRoom(id);
+            }
         }
 
         /// <summary>Link two rooms, or unlink them if they already are (the selection stays on the first room).</summary>
@@ -291,12 +306,16 @@ namespace VirtualMuseum.App
             if (ra.connections.Contains(b))
             {
                 Api.DisconnectRooms(a, b);
+                Feedback.Play(Cue.Unlink);
                 Toast($"« {ra.name} » et « {rb.name} » ne sont plus reliées");
             }
             else
             {
                 Api.ConnectRooms(a, b);
-                Toast($"« {ra.name} » ↔ « {rb.name} » reliées");
+                Feedback.Play(Cue.Link);
+                var blocking = ArtworkPlacement.PaintingInDoorway(Api, a, b);
+                if (blocking != null) Toast($"Salles reliées, mais « {blocking.title} » gêne la nouvelle porte : déplacez cette œuvre", true);
+                else Toast($"« {ra.name} » ↔ « {rb.name} » reliées");
             }
             UpdateVisuals();
         }
@@ -531,9 +550,13 @@ namespace VirtualMuseum.App
 
         // ---------------------------------------------------------------- feedback
 
-        /// <summary>Short message floating above the board (green = done, red = refused).</summary>
+        /// <summary>
+        /// Short message floating above the board (green = done, red = refused). A red one is always heard and felt:
+        /// <see cref="Cue.Refuse"/>, unless the caller just played something more precise.
+        /// </summary>
         public void Toast(string message, bool error = false)
         {
+            if (error) Feedback.Play(Cue.Refuse);
             toast.text = message;
             toast.color = error ? new Color(1f, 0.35f, 0.3f) : new Color(0.4f, 1f, 0.5f);
             toast.gameObject.SetActive(true);

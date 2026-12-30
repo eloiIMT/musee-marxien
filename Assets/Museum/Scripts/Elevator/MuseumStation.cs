@@ -59,17 +59,23 @@ namespace VirtualMuseum.App
         }
 
         /// <summary>Is a room-local point in front of the plan / lever / platform, where artworks may not go?</summary>
-        public static bool IsReserved(in Layout s, Vector3 local)
+        /// <param name="half">Half extents (x, z) of the artwork, which must not cover the plan or the lever.</param>
+        public static bool IsReserved(in Layout s, Vector3 local, Vector2 half = default)
         {
             var d = local - s.wallCentre;
             float toWall = -Vector3.Dot(d, s.normal); // > 0 inside the room
             float a = Vector3.Dot(d, s.along) * s.side; // > 0 towards the lever
-            return toWall < ClearDepth && a > -s.ClearPlanSide && a < s.ClearLeverSide;
+            float extra = SideMargin(s.along, half) - ClearMargin;
+            return toWall < ClearDepth && a > -s.ClearPlanSide - extra && a < s.ClearLeverSide + extra;
         }
 
         /// <summary>Artwork placement check: is <paramref name="local"/> (in <paramref name="room"/>) in front of its station?</summary>
-        public static bool IsReserved(Room room, Museum museum, Vector3 local, string ignoreArtworkId = null) =>
-            IsReserved(Compute(room, museum, DefaultRadius, ignoreArtworkId), local);
+        public static bool IsReserved(Room room, Museum museum, Vector3 local, string ignoreArtworkId = null, Vector2 half = default) =>
+            IsReserved(Compute(room, museum, DefaultRadius, ignoreArtworkId), local, half);
+
+        /// <summary>Free width beside the plan, the lever or a door, for the centre of an artwork: more for a wide one.</summary>
+        static float SideMargin(Vector3 along, Vector2 half) =>
+            Mathf.Max(ClearMargin, Mathf.Abs(along.x) * half.x + Mathf.Abs(along.z) * half.y + 0.1f);
 
         /// <summary>
         /// Room-local yaw turning an artwork at <paramref name="local"/> to face the room's wall plan (artworks face their
@@ -110,7 +116,8 @@ namespace VirtualMuseum.App
         public const string DoorReason = "Devant une porte : gardez le passage libre";
 
         /// <summary>Is a room-local point in front of one of the room's doors (<see cref="ConnectionLayout"/>)?</summary>
-        public static bool InFrontOfDoor(Room room, Museum museum, Vector3 local)
+        /// <param name="half">Half extents (x, z) of the artwork, which must not cover the door.</param>
+        public static bool InFrontOfDoor(Room room, Museum museum, Vector3 local, Vector2 half = default)
         {
             foreach (var (a, b) in ConnectionLayout.Compute(museum).Values)
                 foreach (var door in new[] { a, b })
@@ -118,8 +125,9 @@ namespace VirtualMuseum.App
                     if (door.RoomId != room.id) continue;
                     var d = local - door.Local;
                     float toWall = -Vector3.Dot(d, door.Normal);                       // > 0 inside the room
-                    float along = Vector3.Dot(d, Vector3.Cross(Vector3.up, door.Normal));
-                    if (toWall < DoorClearDepth && Mathf.Abs(along) < door.Width / 2f + ClearMargin) return true;
+                    var axis = Vector3.Cross(Vector3.up, door.Normal);
+                    float along = Vector3.Dot(d, axis);
+                    if (toWall < DoorClearDepth && Mathf.Abs(along) < door.Width / 2f + SideMargin(axis, half)) return true;
                 }
             return false;
         }

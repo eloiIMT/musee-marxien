@@ -147,6 +147,34 @@ namespace VirtualMuseum.App.Tests
             }
         }
 
+        [Test]
+        public void NeonLettersAreCentredAndKeepTheirHeight()
+        {
+            var strokes = NeonLetters.Layout("TOURNEZ LA MANIVELLE", 0.03f);
+            var min = Vector2.positiveInfinity;
+            var max = Vector2.negativeInfinity;
+            foreach (var stroke in strokes)
+                foreach (var p in stroke)
+                {
+                    min = Vector2.Min(min, p);
+                    max = Vector2.Max(max, p);
+                }
+            Assert.That(min.x, Is.EqualTo(-max.x).Within(1e-5f));
+            Assert.That(min.y, Is.EqualTo(-0.015f).Within(1e-5f));
+            Assert.That(max.y, Is.EqualTo(0.015f).Within(1e-5f));
+            Assert.That(() => NeonLetters.Layout("É", 0.03f), Throws.ArgumentException);
+
+            var mesh = NeonOutlineMesh.BuildStrokes(NeonLetters.Layout("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 0.03f), 0.0016f, 0.003f, "test");
+            try
+            {
+                AssertFacesTowardNormals(mesh);
+            }
+            finally
+            {
+                Object.DestroyImmediate(mesh);
+            }
+        }
+
         /// <summary>
         /// A swept tube folds over itself on the inside of bends tighter than its radius (arrow tip): those few
         /// hidden faces point inward. Everything else must face its normals.

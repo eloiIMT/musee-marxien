@@ -13,7 +13,7 @@ Statut : **décidé** = validé en séance · **proposé** = recommandation en a
 > | 5 | Hauteur : poignée tirée vers soi | Curseur horizontal sur le plan (`HeightSlider`) |
 > | 3, 4.2, 6 | Téléporteur provisoire, portes-portails en V2 | Ascenseur animé (`ElevatorRide`) et portes (`DoorPortal`) en place |
 > | 3 | Arrivée dans la première salle du parcours | Arrivée dans la première salle du musée (`VisitorMode`) |
-> | 5 | Œuvre survolée : contour, titre, panneau | Œuvre inerte, texte sur un cartel au sol (`ArtworkTarget`) |
+> | 5 | Œuvre survolée : contour, titre, panneau | Œuvre inerte, texte sur un cartel, au mur à côté d'un tableau accroché, au sol sinon (`ArtworkTarget`) |
 > | 5 | Validation d'étape, montre, guidage, boutons de parcours dans l'ascenseur | Absents du code ; l'écran de l'atelier édite les parcours et choisit celui proposé aux visiteurs (`TourScreen`) |
 > | 5 | Onglet Fichier, « Vider le bac » | Absents ; sauvegarde automatique quand une œuvre est posée ou rangée, mais le musée ne se recharge que par le menu Editor **Museum > Load** du backend |
 
@@ -72,10 +72,14 @@ Pièce « atelier » sous le musée, contenant :
 
 ### 2.6 Œuvres
 
-- **Obtention** : gacha **aléatoire** → capsule → miniature.
+- **Obtention** : gacha **aléatoire**, sans remise (Q24) → capsule → miniature.
 - **Placement** : même mécanisme saisie + fantôme. Œuvres manipulables **uniquement dans la salle sélectionnée** (3D).
 - Relâcher au-dessus d'une autre salle = **transfert** (`TransferArtwork`).
-- **Aimantation au mur** si < 0,5 m, orientée face à la salle.
+- **Aimantation au mur** si < 0,5 m (0,75 m pour un tableau), orientée face à la salle.
+- **Tableaux (29/12)** : à moins de 0,75 m d'un mur, le tableau y est accroché ; partout ailleurs, il est posé sur un chevalet. Aucune commande supplémentaire (`ArtworkPlacement`).
+  - *Pourquoi* : un seul geste règle la position et le support. Le résultat se voit avant de relâcher : l'étiquette dit « au mur » ou « sur chevalet », et un tableau déjà placé change de support pendant le glissement.
+  - *Alternative écartée* : un bouton ou un menu pour choisir le support. Ce serait une étape de plus à chaque pose, pour un choix que la position donne déjà.
+  - *Limite* : impossible de poser un chevalet à moins de 0,75 m d'un mur (ses pieds et les coins du cadre le traverseraient).
 - Plusieurs instances d'une même œuvre possibles.
 
 ### 2.7 Écran d'ordinateur
@@ -112,14 +116,14 @@ Pièce « atelier » sous le musée, contenant :
 
 ## 5. Décisions du 16/11
 
-- **Q24** — Gacha **entièrement aléatoire**, pas de sélection d'œuvre précise (écart assumé vs consigne 4.3, à justifier).
+- **Q24** — Gacha **entièrement aléatoire**, pas de sélection d'œuvre précise (écart assumé vs consigne 4.3, à justifier). Tirage **sans remise** (29/12, `ShuffleBag`) : chaque œuvre sort une fois avant qu'une autre revienne, donc les 21 œuvres du catalogue sortent dans les 21 premiers tirages d'une session.
 - **Q26** — Bouton « Vider le bac » sur l'écran. **Tout objet tombé au sol réapparaît dans le bac.**
 - **Q29** — Connexions : **autant que l'utilisateur veut**. Contrainte : **distance minimale** entre œuvres et entre salles.
 - **Q33** — **Pas de balise lumineuse** pour l'instant.
 
 - **Bac / chute** — Bac = objets hors musée. Œuvre placée arrivant au bac (lâchée dedans ou tombée) = `RemoveArtwork` (perd textes + étapes, message d'avertissement). Salle tombée = retour à sa place, jamais dans le bac.
 - **Connexions** — Point d'attache libre le long du mur pendant la session ; au chargement, câble redessiné entre les murs les plus proches. Une connexion par paire de salles.
-- **Distances minimales** — Salles : 1 m entre murs. Œuvres : 0,8 m entre centres. Fantôme rouge, relâcher = retour position précédente.
+- **Distances minimales** — Salles : 1 m entre murs. Œuvres : 0,8 m entre centres, davantage pour les tableaux larges (10 cm libres entre deux cadres côte à côte). Fantôme rouge, relâcher = retour position précédente.
 - **Gizmo** — Salle saisissable par le logo central **ou directement par son sol** (grip, sans sélection préalable ; la salle est sélectionnée à la saisie) ; désélection = gâchette sur zone vide.
 - **Ascenseur** — Boutons = parcours (survol : nom + description) + « Visite libre » ; levier = montée. Levier de descente sous le plan mural de chaque salle.
 - **Consulter une œuvre** — Rayon droit ; survol = contour + titre ; gâchette = panneau à côté de l'œuvre (titre, description, badge « Étape n/N » / « Hors parcours »). Fermeture : gâchette ailleurs ou > 4 m.
@@ -134,6 +138,38 @@ Pièce « atelier » sous le musée, contenant :
 - **Saisie au rayon (16/11)** — Remplace la saisie « dans la main » : l'objet suit le point du rayon sur le plan. Hauteur d'une salle : seule poignée pilotée par le mouvement de la main (tirer / repousser).
 - **Plan vertical (16/11)** — La maquette est sur un tableau mural vertical, pas sur une table. Hauteur d'une salle = poignée tirée vers soi / repoussée vers le tableau.
 
+## 5 bis. Retours sonores et vibrations (29/12)
+
+Chaque action a **un** retour, à la fois sonore et haptique (`Feedback`, `CuePalette`). Il vient de la main qui agit, ou de l'objet quand c'est lui qui fait le bruit.
+
+| Action | Son | Vibration |
+|---|---|---|
+| Viser autre chose de cliquable | Tic de bois à peine audible | Effleurement |
+| Appuyer sur un bouton / une touche du clavier | Clic de bois / clic plastique | Coup sec léger |
+| Sélectionner / désélectionner une salle | Deux notes montantes / descendantes | Double / simple, faible |
+| Saisir | Toc feutré | Coup net |
+| Glisser : pas de grille / cran de 15° | Tic / double tic | Cran faible / moyen |
+| Glisser : aimantation au mur / autre salle | Clac / note douce | Cran marqué / faible |
+| Glisser : position refusée / à nouveau valide | Son mat qui descend / note douce | Longue et sourde / légère |
+| Hauteur, taille d'une salle | Tics plus aigus en montant / plus graves en agrandissant | Cran faible |
+| Changer de mode (joystick) | Une note par mode | Coup net |
+| Poser / ranger dans le bac | Choc de bois plein / de plastique | Coup fort puis rebond |
+| Créer une salle ou un parcours | Trois notes montantes | Trois coups de plus en plus forts |
+| Relier / délier, ajouter / retirer une étape | Montant / descendant | Double coup |
+| Demande de confirmation / suppression | Deux notes égales / chute | Deux coups égaux / coup lourd |
+| Refus | Deux coups sourds et graves | Deux coups longs |
+| Manivelle | Cliquet de plus en plus aigu, puis clac ; mat si bloquée | Un cran par 45°, puis coup fort |
+| Capsule | Roule, rebondit, « pop » à l'ouverture | Forte au « pop », puis trois petites |
+| Levier | Crans de plus en plus graves, clac lourd, retour du ressort | Crans, puis maximale |
+| Ascenseur | Moteur qui suit la vitesse, trappe, carillon d'arrivée | Tremblement continu, double coup à l'arrivée |
+| Porte / téléportation par le plan | Souffle / souffle et deux notes | Deux mains / main qui vise |
+| Marcher / tourner par crans | Pas sur le parquet / bref souffle | Aucune / légère |
+
+- *Règles* : bois = plan et commandes, métal = machines, plastique = capsules et bac. Ce qui ajoute monte, ce qui retire descend. L'intensité suit l'importance : viser < saisir < résultat.
+- *Pourquoi* : au rayon, rien ne résiste sous la main. Les crans rendent sensibles la grille, les angles et l'aimantation, et un refus se perçoit pendant le glissement, sans lire l'étiquette.
+- *Alternative écartée* : la vibration générique du rig XRI (0,1 s à chaque survol et à chaque saisie). Identique pour tout, elle se déclenchait aussi pour les objets voisins du rayon ; elle est coupée au démarrage (`TriggerRouter`).
+- *Limite* : les sons sont synthétisés (aucun fichier audio) et réglés par calcul ; volumes et amplitudes sont à ajuster au casque, dans `CuePalette`.
+
 ## 6. Questions ouvertes
 
 Aucune. V2 prévue : portes-portails, ascenseur animé (remplace téléporteur).
@@ -142,6 +178,6 @@ Aucune. V2 prévue : portes-portails, ascenseur animé (remplace téléporteur).
 
 ## 7. Points de vigilance vis-à-vis des consignes
 
-- **4.3** — gacha purement aléatoire = pas de sélection d'une œuvre précise (voir Q24).
+- **4.3** — gacha purement aléatoire = pas de sélection d'une œuvre précise ; le tirage sans remise garantit seulement de toutes les obtenir en 21 tirages au plus (voir Q24).
 - **4.1** — plan limité au tableau : justifier l'accès aux bords par le rayon (précision réduite sur les petites cibles lointaines).
 - **6.3** — le modèle ne stocke ni côté de connexion, ni salle d'entrée, ni état « rangé » : tout ce qui en dépend doit être recalculé ou rester hors modèle.

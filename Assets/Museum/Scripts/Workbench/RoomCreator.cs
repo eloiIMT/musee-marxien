@@ -161,13 +161,14 @@ namespace VirtualMuseum.App
         {
             if (!showing) Update(); // clicked in the same frame the ray arrived
             if (!showing) return;
-            if (!valid) { Sounds.Play(Sounds.Error, 0.5f); maquette.Toast(reason, true); return; }
+            if (!valid) { maquette.Toast(reason, true); return; }
             try
             {
                 var name = MuseumGeometry.NextRoomName(museum);
                 var room = maquette.Api.CreateRoom(name, target, size, size);
                 HideSkeleton();
                 maquette.SelectRoom(room.id);
+                Feedback.Play(Cue.Create);
                 maquette.Toast($"« {name} » créée");
             }
             catch (ArgumentException e) { maquette.Toast(e.Message, true); }

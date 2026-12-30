@@ -213,17 +213,16 @@ namespace VirtualMuseum.App
             var data = Guide.Data;
             var target = Guide.GetRoom(id);
             if (target == null) return;
-            if (id == roomId) { Sounds.Play(Sounds.Error, 0.4f); Flash($"Vous êtes déjà dans « {target.name} »."); return; }
+            if (id == roomId) { Feedback.Play(Cue.Refuse); Flash($"Vous êtes déjà dans « {target.name} »."); return; }
             if (!MuseumPaths.AreConnected(data, roomId, id))
             {
-                Sounds.Play(Sounds.Error, 0.5f);
+                Feedback.Play(Cue.Refuse);
                 var path = MuseumPaths.ShortestPath(data, roomId, id);
                 Flash(path != null && path.Count > 2
                     ? $"« {target.name} » n'est pas reliée à cette salle : passez d'abord par « {Guide.GetRoom(path[1])?.name} »."
                     : $"« {target.name} » n'est reliée à cette salle par aucun passage.");
                 return;
             }
-            Sounds.Play(Sounds.Click, 0.6f);
             mode.TeleportToRoom(id, roomId);
         }
 

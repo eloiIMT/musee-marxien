@@ -24,6 +24,7 @@ namespace VirtualMuseum.App
         [SerializeField] float capsuleDiameter = 0.12f;
         [SerializeField] float dropDuration = 0.45f;
 
+        readonly ShuffleBag draw = new(); // every artwork of the catalog comes out before one comes back
         int capsuleCount;
         GameObject waitingCapsule;
         MuseumBackend backend;
@@ -121,6 +122,7 @@ namespace VirtualMuseum.App
             var radius = capsuleDiameter * 0.5f;
             float naturalRoll = Vector3.Distance(start, end) / radius * Mathf.Rad2Deg;
             float totalRoll = Mathf.Max(1f, Mathf.Round(naturalRoll / 360f)) * 360f;
+            Feedback.PlayAt(Cue.CapsuleRoll, start);
 
             for (float t = 0f; t < dropDuration; t += Time.deltaTime)
             {
@@ -132,6 +134,7 @@ namespace VirtualMuseum.App
                 yield return null;
             }
             if (capsule != null) capsule.rotation = startRotation;
+            Feedback.PlayAt(Cue.CapsuleLand, end);
 
             foreach (var (height, duration) in new[] { (0.02f, 0.16f), (0.006f, 0.09f) })
             {
@@ -142,12 +145,13 @@ namespace VirtualMuseum.App
                     capsule.position = end + Vector3.up * (height * 4f * k * (1f - k));
                     yield return null;
                 }
+                Feedback.PlayAt(Cue.CapsuleLand, end, height * 20f, 1.1f); // each bounce softer
             }
             if (capsule != null) capsule.position = end;
         }
 
         /// <summary>
-        /// Put a random artwork miniature inside the closed capsule, shrunk to fit it. The artwork is NOT in the
+        /// Put a random artwork miniature (<see cref="ShuffleBag"/>) inside the closed capsule, shrunk to fit it. The artwork is NOT in the
         /// museum yet: <see cref="GachaArtworkPlacer"/> adds it when the capsule is released over a room of the plan.
         /// </summary>
         GachaArtworkPlacer Fill(GameObject capsule, bool logErrors)
@@ -166,7 +170,7 @@ namespace VirtualMuseum.App
                 return null;
             }
 
-            var definition = definitions[Random.Range(0, definitions.Count)];
+            var definition = definitions[draw.Next(definitions.Count, n => Random.Range(0, n))];
             if (definition == null || definition.prefab == null)
             {
                 if (logErrors) Debug.LogError("The selected artwork definition has no prefab.", backend);

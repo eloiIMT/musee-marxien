@@ -127,6 +127,7 @@ namespace VirtualMuseum.App
             }
             Spawn(entry);
             RefreshLabel();
+            Feedback.Play(Cue.Store, at: transform.position);
             Toast($"« {entry.title} » rangée dans le bac");
             return true;
         }
@@ -160,6 +161,7 @@ namespace VirtualMuseum.App
             }
             Spawn(entry);
             RefreshLabel();
+            Feedback.Play(Cue.Store, at: transform.position);
             Toast($"« {entry.title} » rangée dans le bac");
             return true;
         }

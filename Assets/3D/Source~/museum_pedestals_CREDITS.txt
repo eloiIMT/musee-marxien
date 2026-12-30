@@ -1,0 +1,3 @@
+museum_pedestals.glb: "Classical Museum Pedestals - Asset Pack" by Samuel Francis Johnson (Oneironauticus) (https://sketchfab.com/oneironauticus), CC-BY-4.0
+https://sketchfab.com/3d-models/classical-museum-pedestals-asset-pack-ed296d2da43845f5a5b007c3af1cdff0
+First pedestal of the pack, its brass plaque removed; converted to Assets/Museum/Artworks/Pedestal/MuseumPedestal.fbx by build_pedestal.py

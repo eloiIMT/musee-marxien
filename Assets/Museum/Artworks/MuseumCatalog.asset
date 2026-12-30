@@ -1,0 +1,162 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ef4543e03ed6e4682fd38fc55a2484, type: 3}
+  m_Name: MuseumCatalog
+  m_EditorClassIdentifier: VirtualMuseum::VirtualMuseum.ArtworkCatalog
+  definitions:
+  - id: tableau-delacroix
+    title: "La Libert\xE9 guidant le peuple"
+    description: "Eug\xE8ne Delacroix, 1830. La Libert\xE9 m\xE8ne les insurg\xE9s
+      parisiens de juillet 1830 par-dessus une barricade. L'original est au Louvre."
+    prefab: {fileID: 5957894749490879465, guid: a73234d61a6933d47b72e5ef0b3ac1d4, type: 3}
+    artist: "Eug\xE8ne Delacroix"
+    year: 1830
+  - id: tableau-vangogh
+    title: "La Chambre \xE0 coucher"
+    description: "Vincent van Gogh, 1888-1889. La chambre du peintre dans la maison
+      jaune, \xE0 Arles. Il en a peint trois versions."
+    prefab: {fileID: 2890467231417976604, guid: 087b73afd04b30c4eb2ead4a3e91fa7f, type: 3}
+    artist: Vincent van Gogh
+    year: 1888-1889
+  - id: sculpture-logo
+    title: Buste marxien
+    description: "L'embl\xE8me du mus\xE9e, d\xE9coup\xE9 et dress\xE9 sur un socle."
+    prefab: {fileID: 8716456165540809906, guid: 48794d8982add914890633fe04cfcd92, type: 3}
+    artist: "Mus\xE9e marxien"
+    year: 
+  - id: tableau-goya
+    title: "Saturne d\xE9vorant un de ses fils (d\xE9tail)"
+    description: "Francisco de Goya, 1819-1823. L'une des \xAB peintures noires \xBB,
+      que Goya a peintes sur les murs de sa maison. L'original est au Prado, \xE0
+      Madrid."
+    prefab: {fileID: 4079293400781956818, guid: f55cf6490e726c74ba6661f729bb1543, type: 3}
+    artist: Francisco de Goya
+    year: 1819-1823
+  - id: tableau-monet
+    title: Impression, soleil levant
+    description: "Claude Monet, 1872. Le port du Havre \xE0 l'aube. Ce tableau a
+      donn\xE9 son nom \xE0 l'impressionnisme."
+    prefab: {fileID: 6261796044856966339, guid: 9dd5433b67b4c49489673e2111eb3664, type: 3}
+    artist: Claude Monet
+    year: 1872
+  - id: tableau-soviet
+    title: "Nouvelle plan\xE8te"
+    description: "Konstantin Iouon, 1921. Une foule face \xE0 l'apparition d'un astre
+      rouge : une image de la r\xE9volution russe comme \xE9v\xE9nement cosmique."
+    prefab: {fileID: 1445464215380675588, guid: b9c5370064b497741a70917847306f84, type: 3}
+    artist: Konstantin Iouon
+    year: 1921
+  - id: tableau-bosch
+    title: "Le Jardin des d\xE9lices (d\xE9tail)"
+    description: "J\xE9r\xF4me Bosch, vers 1500. D\xE9tail du panneau central du
+      triptyque. L'original est au Prado, \xE0 Madrid."
+    prefab: {fileID: 4539454213239789508, guid: 2cd57236f6e962e4ca4caf289432e016, type: 3}
+    artist: "J\xE9r\xF4me Bosch"
+    year: vers 1500
+  - id: tableau-brueghel
+    title: Les Moissonneurs
+    description: "Pieter Brueghel l'Ancien, 1565. Des paysans au travail et au repos
+      pendant la moisson, l'un des tableaux de la s\xE9rie des mois."
+    prefab: {fileID: 5806057537996004207, guid: ffe1adaa1c11e4d44aeb608af5267efe, type: 3}
+    artist: Pieter Brueghel l'Ancien
+    year: 1565
+  - id: tableau-caravage
+    title: "Judith d\xE9capitant Holopherne"
+    description: "Caravage, vers 1600. Judith tue le g\xE9n\xE9ral qui assi\xE8ge
+      sa ville. Le clair-obscur concentre la lumi\xE8re sur le geste."
+    prefab: {fileID: 3580383572337003937, guid: ba0f17572b3224f47ad94cdee97d752a, type: 3}
+    artist: Caravage
+    year: vers 1600
+  - id: tableau-frida
+    title: "La Colonne bris\xE9e"
+    description: "Frida Kahlo, 1944. Autoportrait peint apr\xE8s une op\xE9ration
+      : une colonne antique fissur\xE9e remplace la colonne vert\xE9brale."
+    prefab: {fileID: 644116828965574922, guid: 123f22e7c5d89794db4e2ea931fa2246, type: 3}
+    artist: Frida Kahlo
+    year: 1944
+  - id: tableau-frida-2
+    title: "Autoportrait \xE0 la fronti\xE8re entre le Mexique et les \xC9tats-Unis"
+    description: "Frida Kahlo, 1932. D'un c\xF4t\xE9 le Mexique, ses temples et ses
+      plantes ; de l'autre, les usines des \xC9tats-Unis."
+    prefab: {fileID: 3454336314430280921, guid: c3156556830221047b8c573c643892a6, type: 3}
+    artist: Frida Kahlo
+    year: 1932
+  - id: tableau-monet-2
+    title: "Le Bassin aux nymph\xE9as"
+    description: "Claude Monet, vers 1900. Le pont japonais et les n\xE9nuphars du
+      jardin de Giverny."
+    prefab: {fileID: 5365887000500197043, guid: 3d0b7c2625f5b8147a4777207b0a50b8, type: 3}
+    artist: Claude Monet
+    year: vers 1900
+  - id: tableau-minecraft
+    title: Paysage de Minecraft
+    description: "Mojang. Une colline, une cascade et un oc\xE9an de blocs."
+    prefab: {fileID: 3674436483462738766, guid: f5339efdfe15f3c4292d34617d5f4535, type: 3}
+    artist: Mojang
+    year: 
+  - id: tableau-acabtotopode
+    title: Acabtotopode
+    description: "Collection des \xE9tudiants. Une voiture renvers\xE9e au pied des
+      immeubles, la nuit."
+    prefab: {fileID: 3115560760858387549, guid: 0fec7d931106ead4eb53849bc6f4c437, type: 3}
+    artist: "Collection des \xE9tudiants"
+    year: 
+  - id: tableau-eloi
+    title: Poulpe lunaire
+    description: "Eloi. Un poulpe rouge aux commandes d'une machine \xE0 pattes,
+      sur la Lune."
+    prefab: {fileID: 532525264796225478, guid: 098cda8138122574abca6c8438326130, type: 3}
+    artist: Eloi
+    year: 
+  - id: sculpture-octonaut
+    title: Octonaute
+    description: "Eloi, 2026. Un poulpe en scaphandre arpente sa plan\xE8te et tire
+      au laser. Pistolets : Gabriel Valdivia (CC-BY)."
+    prefab: {fileID: 9205391862296767568, guid: 32c8d2d5365c7954aaa96736257d3e25, type: 3}
+    artist: Eloi
+    year: 2026
+  - id: sample-artwork-1
+    title: The Block
+    description: A primitive study for the Virtual Museum student project.
+    prefab: {fileID: 1736293003978490327, guid: 586e63ad7a092794b8d7087c80e6428b, type: 3}
+    artist: Student Collection
+    year: 
+  - id: sample-artwork-2
+    title: Orb
+    description: A primitive study for the Virtual Museum student project.
+    prefab: {fileID: 1341657110972869133, guid: 78da1ca184c3cb4469d194b3daf0b2f8, type: 3}
+    artist: Student Collection
+    year: 
+  - id: sample-artwork-3
+    title: Standing Form
+    description: A primitive study for the Virtual Museum student project.
+    prefab: {fileID: 475236434727374995, guid: 0a77c01f11c8b144bb9c19cb79922333, type: 3}
+    artist: Student Collection
+    year: 
+  - id: sample-artwork-4
+    title: Column
+    description: A primitive study for the Virtual Museum student project.
+    prefab: {fileID: 4361071066091472856, guid: 04180155012c49f468fb301489d9be1e, type: 3}
+    artist: Student Collection
+    year: 
+  - id: sample-artwork-5
+    title: Study in Planes
+    description: A primitive study for the Virtual Museum student project.
+    prefab: {fileID: 2112821406480805609, guid: a4e9b807c70701e498eda2fef59b0464, type: 3}
+    artist: Student Collection
+    year: 
+  - id: sample-artwork-6
+    title: Small World
+    description: A primitive study for the Virtual Museum student project.
+    prefab: {fileID: 7391681312841333619, guid: de76d332cca383045ac2e200a3f94d93, type: 3}
+    artist: Student Collection
+    year: 

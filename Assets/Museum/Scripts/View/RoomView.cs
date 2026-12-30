@@ -17,6 +17,7 @@ namespace VirtualMuseum.App
         public Room Data { get; private set; }
         public Transform ArtworksRoot => artworksRoot;
         public GameObject Floor => floor.gameObject;
+        public float WallThickness => wallThickness;
         public IReadOnlyDictionary<string, GameObject> Artworks => artworks;
 
         Transform floor, wallN, wallS, wallE, wallW, artworksRoot;
@@ -97,6 +98,9 @@ namespace VirtualMuseum.App
                 go.name = a.title;
                 go.transform.SetLocalPositionAndRotation(a.localPosition, a.localRotation);
                 go.transform.localScale = a.localScale;
+                if (go.TryGetComponent<FramedArtwork>(out var framed))
+                    framed.Mount(ArtworkPlacement.IsHung(Data.width, Data.length, a.localPosition, MuseumGeometry.Yaw(a.localRotation)),
+                                 a.localPosition.y, wallThickness);
                 seen.Add(a.id);
             }
             foreach (var id in new List<string>(artworks.Keys))
@@ -161,7 +165,7 @@ namespace VirtualMuseum.App
             var bounds = new Bounds();
             foreach (var mf in art.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (mf.sharedMesh == null) continue;
+                if (mf.sharedMesh == null || !IsShown(mf.transform, art)) continue;
                 var m = toArt * mf.transform.localToWorldMatrix;
                 var b = mf.sharedMesh.bounds;
                 for (int i = 0; i < 8; i++)
@@ -181,6 +185,14 @@ namespace VirtualMuseum.App
             // Footprint measured in the artwork's frame: its yaw only (artworks stand upright).
             marker.localScale = new Vector3(Mathf.Max(Mathf.Abs(size.x), MarkerMinSize), MarkerThickness,
                                             Mathf.Max(Mathf.Abs(size.z), MarkerMinSize));
+        }
+
+        /// <summary>Not switched off below the artwork's root (e.g. the easel of a hung painting); the room itself may be hidden.</summary>
+        static bool IsShown(Transform part, Transform art)
+        {
+            for (var t = part; t != null && t != art; t = t.parent)
+                if (!t.gameObject.activeSelf) return false;
+            return true;
         }
 
         /// <summary>
@@ -258,7 +270,8 @@ namespace VirtualMuseum.App
 
         /// <summary>
         /// Preview override (e.g. during a resize): exactly these artworks are drawn in red. Null returns to
-        /// the default rule: artworks outside the current walls are red (the backend allows it, we show it).
+        /// the default rule: artworks outside the current walls, or wide sculptures entering them
+        /// (<see cref="ArtworkPlacement.IsInsideWalls"/>), are red (the backend allows it, we show it).
         /// </summary>
         public void SetArtworkWarnings(IEnumerable<string> previewIds)
         {
@@ -280,7 +293,8 @@ namespace VirtualMuseum.App
                 if (pair.Value == null) continue;
                 bool warn = previewing
                     ? warnings.Contains(pair.Key)
-                    : ShowWarnings && Data != null && !MuseumGeometry.IsInside(Data.width, Data.length, pair.Value.transform.localPosition);
+                    : ShowWarnings && Data != null && !ArtworkPlacement.IsInsideWalls(Data.width, Data.length, pair.Value.transform.localPosition,
+                                                                                         FramedArtwork.SizeOf(pair.Value));
                 foreach (var r in pair.Value.GetComponentsInChildren<Renderer>())
                     if (warn) Tint.Set(r, WarningColor); else Tint.Clear(r);
                 if (markers.TryGetValue(pair.Key, out var marker) && marker != null)

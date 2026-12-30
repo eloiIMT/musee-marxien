@@ -19,3 +19,12 @@ On passe d'une salle à l'autre par les portes ou grâce à un plan affiché au 
 Le projet explore les interactions 3D : manipuler un lieu en miniature, puis s'y retrouver soi-même. Les commandes restent volontairement simples, avec un seul bouton, la gâchette, pour cliquer et pour saisir. Pendant la visite, aucun texte ne flotte devant les yeux : toutes les informations font partie du décor.
 
 Le projet est réalisé avec Unity, à partir d'un modèle de données fourni par l'enseignant.
+
+## Crédits
+
+Les cadres des tableaux viennent de Sketchfab et ont été adaptés pour le projet :
+
+- [« Picture frame »](https://sketchfab.com/3d-models/picture-frame-af199ff482b24def9e8216d318c39a79) de hako, licence CC-BY-NC 4.0 : **usage non commercial uniquement** ;
+- [« Picture Frame »](https://sketchfab.com/3d-models/picture-frame-1806fe6b8d96461887f21ec3cb9c4878) d'Olivia Bultinck, licence CC-BY 4.0 ;
+- pistolets de l'octonaute : « Raygun » de Gabriel Valdivia, licence CC-BY, via Poly Pizza ;
+- sol de sa planète : « Asteroid or Planetary Rock Ground Texture », de TextureCan.

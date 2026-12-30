@@ -199,7 +199,7 @@ namespace VirtualMuseum.App
 
     /// <summary>
     /// A 3D button: a plate with a caption, pointed with the ray and clicked with the TRIGGER (see <see cref="Clickable"/>).
-    /// Lightens on hover; can be disabled (greyed, clicks ignored) and gives a short click sound.
+    /// Lightens on hover; can be disabled (greyed, clicks ignored) and gives its press cue (<see cref="Feedback"/>).
     /// </summary>
     public class UiButton : MonoBehaviour
     {
@@ -238,11 +238,14 @@ namespace VirtualMuseum.App
         /// <summary>Selected = outlined look (brighter, kept while not hovered), for radio-like lists.</summary>
         public bool Selected { get => selected; set { selected = value; Refresh(); } }
 
+        /// <summary>What an ordinary press sounds and feels like.</summary>
+        public Cue PressCue { get; set; } = Cue.Press;
+
         void OnClick()
         {
-            if (!interactable) { Sounds.Play(Sounds.Error, 0.4f); return; }
-            Sounds.Play(Sounds.Click, 0.5f);
+            if (!interactable) { Feedback.Play(Cue.Refuse, strength: 0.6f); return; }
             Clicked?.Invoke();
+            Feedback.Play(PressCue); // last: silent if the action already gave its own result
         }
 
         void Refresh()
@@ -253,66 +256,6 @@ namespace VirtualMuseum.App
             if (IsHovered && interactable) c = Color.Lerp(c, Color.white, 0.4f);
             Tint.Set(plate, c);
             if (Caption != null) Caption.color = interactable ? Color.white : UiKit.MutedText;
-        }
-    }
-
-    /// <summary>Procedural feedback sounds (no audio assets). Played from the camera so they are always heard.</summary>
-    public static class Sounds
-    {
-        static AudioClip click, error, whoosh;
-        static AudioSource source;
-
-        public static AudioClip Click => click ??= Tones("Click", new[] { 1400f }, 0.04f, 0.6f);
-        public static AudioClip Error => error ??= Tones("Error", new[] { 220f, 180f }, 0.12f, 0.45f);
-        public static AudioClip Whoosh => whoosh ??= Sweep("Whoosh", 0.6f);
-
-        public static void Play(AudioClip clip, float volume = 1f)
-        {
-            if (source == null)
-            {
-                var cam = Camera.main;
-                if (cam == null) return;
-                source = cam.GetComponent<AudioSource>();
-                if (source == null) source = cam.gameObject.AddComponent<AudioSource>();
-                source.playOnAwake = false;
-                source.spatialBlend = 0f;
-            }
-            source.PlayOneShot(clip, volume);
-        }
-
-        static AudioClip Tones(string name, float[] freqs, float noteLength, float volume)
-        {
-            const int rate = 44100;
-            int perNote = (int)(rate * noteLength);
-            var data = new float[perNote * freqs.Length + rate / 10];
-            for (int n = 0; n < freqs.Length; n++)
-                for (int i = 0; i < perNote + rate / 10 && n * perNote + i < data.Length; i++)
-                {
-                    float t = i / (float)rate;
-                    float env = Mathf.Exp(-t * 9f) * Mathf.Clamp01(i / 200f);
-                    data[n * perNote + i] += volume * env * Mathf.Sin(2 * Mathf.PI * freqs[n] * t);
-                }
-            var clip = AudioClip.Create(name, data.Length, 1, rate, false);
-            clip.SetData(data, 0);
-            return clip;
-        }
-
-        static AudioClip Sweep(string name, float length)
-        {
-            const int rate = 44100;
-            var data = new float[(int)(rate * length)];
-            var rng = new System.Random(7);
-            float lp = 0;
-            for (int i = 0; i < data.Length; i++)
-            {
-                float t = i / (float)data.Length;
-                float a = 0.02f + 0.25f * t; // filter opens: rising "elevator" whoosh
-                lp += a * ((float)rng.NextDouble() * 2 - 1 - lp);
-                data[i] = lp * 0.6f * Mathf.Sin(Mathf.PI * t);
-            }
-            var clip = AudioClip.Create(name, data.Length, 1, rate, false);
-            clip.SetData(data, 0);
-            return clip;
         }
     }
 }
